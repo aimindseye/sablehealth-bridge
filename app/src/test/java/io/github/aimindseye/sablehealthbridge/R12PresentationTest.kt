@@ -59,7 +59,8 @@ class R12PresentationTest {
     @Test
     fun previewAccessibleDuringEnabledBusyAndDisabledAutoSyncWithoutWrites() {
         mount()
-        listOf(SyncUiState(enabled = true), SyncUiState(enabled = true, busy = true), SyncUiState()).forEach { state ->
+        val states = listOf(SyncUiState(enabled = true), SyncUiState(enabled = true, busy = true), SyncUiState())
+        states.forEach { state ->
             compose.runOnIdle { auto.value = state }
             compose.onNodeWithTag("r12-tab-DASHBOARD").performClick()
             compose.onNodeWithTag("sync-manual").assertIsDisplayed().assertIsEnabled().performClick()

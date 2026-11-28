@@ -107,8 +107,7 @@ class MainActivity : ComponentActivity() {
             next = { controller.selectRelative(1) },
         )
 
-    private fun automaticActions() =
-        SyncActions(sync::enable, sync::disable, { sync.syncNow() }, sync::chooseInterval)
+    private fun automaticActions() = SyncActions(sync::enable, sync::disable, { sync.syncNow() }, sync::chooseInterval)
 
     override fun onStart() {
         super.onStart()

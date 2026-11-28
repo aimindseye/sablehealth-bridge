@@ -38,7 +38,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
-internal enum class BridgeTab(val label: String, val icon: Int) {
+internal enum class BridgeTab(
+    val label: String,
+    val icon: Int,
+) {
     DASHBOARD("Dashboard", R.drawable.ic_r12_home),
     SLEEP("Sleep", R.drawable.ic_r12_sleep),
     HISTORY("History", R.drawable.ic_r12_list),

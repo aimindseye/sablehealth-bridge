@@ -121,7 +121,8 @@ internal fun sessionRatioLabel(sleep: SleepSession): String {
     val complete = stages.firstOrNull()?.start == sleep.start && stages.lastOrNull()?.end == sleep.end
     val contiguous = stages.zipWithNext().all { (a, b) -> a.end == b.start }
     val classified = stages.none { it.type == StageType.UNKNOWN }
-    if (!valid || !complete || !contiguous || !classified) {
+    val fullCoverage = complete && contiguous
+    if (!valid || !fullCoverage || !classified) {
         return "Session ratio: not available · incomplete stages"
     }
     val asleep =

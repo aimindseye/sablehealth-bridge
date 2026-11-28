@@ -218,7 +218,9 @@ class R12NativeViewportTest {
                 if (image != null) {
                     val old = previous
                     val valid = R12RenderedFrame.valid(image, appearance == BridgeAppearance.LIGHT)
-                    if (valid && old != null && R12RenderedFrame.valid(old, appearance == BridgeAppearance.LIGHT) &&
+                    if (valid &&
+                        old != null &&
+                        R12RenderedFrame.valid(old, appearance == BridgeAppearance.LIGHT) &&
                         R12RenderedFrame.sameBody(old, image)
                     ) {
                         try {
@@ -239,7 +241,10 @@ class R12NativeViewportTest {
         }
     }
 
-    private fun save(image: Bitmap, file: File) {
+    private fun save(
+        image: Bitmap,
+        file: File,
+    ) {
         file.outputStream().use { check(image.compress(Bitmap.CompressFormat.PNG, 100, it)) }
     }
 }

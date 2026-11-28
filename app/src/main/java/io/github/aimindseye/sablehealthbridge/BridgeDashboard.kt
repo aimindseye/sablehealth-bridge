@@ -73,7 +73,8 @@ internal fun BridgeSources(
     ConnectionCard(manual, actions.authorize, actions.permission, actions.forget)
     Text(manual.message, style = MaterialTheme.typography.bodySmall)
     Text(
-        "Manual preview authorization is separate from automatic sync consent. Clearing the preview session does not stop sync.",
+        "Manual preview authorization is separate from automatic sync consent. " +
+            "Clearing the preview session does not stop sync.",
         style = MaterialTheme.typography.bodySmall,
     )
     if (manual.diagnostics.isBlank()) {

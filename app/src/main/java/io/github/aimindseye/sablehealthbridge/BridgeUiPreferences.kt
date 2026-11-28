@@ -5,13 +5,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
-internal enum class BridgeAppearance(val label: String) {
+internal enum class BridgeAppearance(
+    val label: String,
+) {
     SYSTEM("System"),
     LIGHT("Light"),
     DARK("Dark"),
 }
 
-internal enum class BridgeDevice(val label: String) {
+internal enum class BridgeDevice(
+    val label: String,
+) {
     AUTO("Auto"),
     Q25("Q25"),
     TITAN_2("Titan 2"),
