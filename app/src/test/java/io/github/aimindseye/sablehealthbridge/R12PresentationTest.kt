@@ -63,7 +63,11 @@ class R12PresentationTest {
         states.forEach { state ->
             compose.runOnIdle { auto.value = state }
             compose.onNodeWithTag("r12-tab-DASHBOARD").performClick()
-            compose.onNodeWithTag("sync-manual").assertIsDisplayed().assertIsEnabled().performClick()
+            compose
+                .onNodeWithTag("sync-manual")
+                .assertIsDisplayed()
+                .assertIsEnabled()
+                .performClick()
             compose.onNodeWithTag("preview-sleep").assertIsEnabled().performClick()
             compose.onNodeWithTag("apply-sleep").assertDoesNotExist()
         }
