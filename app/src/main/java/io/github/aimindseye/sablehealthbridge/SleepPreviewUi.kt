@@ -88,7 +88,7 @@ internal fun SleepCard(preview: Preview) {
 }
 
 @Composable
-private fun SleepStageRows(sleep: SleepSession) {
+internal fun SleepStageRows(sleep: SleepSession) {
     listOf(StageType.AWAKE, StageType.LIGHT, StageType.DEEP, StageType.REM).chunked(2).forEach { stages ->
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             stages.forEach { stage ->

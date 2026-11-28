@@ -134,11 +134,12 @@ private fun BridgeHeader(
     Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp)) {
         Text(
             "Sable Health Bridge",
-            style = if (device == BridgeDevice.TITAN_2 || device == BridgeDevice.P26) {
-                MaterialTheme.typography.titleLarge
-            } else {
-                MaterialTheme.typography.titleMedium
-            },
+            style =
+                if (device == BridgeDevice.TITAN_2 || device == BridgeDevice.P26) {
+                    MaterialTheme.typography.titleLarge
+                } else {
+                    MaterialTheme.typography.titleMedium
+                },
         )
         Text(
             if (sync.enabled) "Automatic sync on" else "Automatic sync off",
@@ -186,11 +187,12 @@ private fun BridgeTabButton(
         Icon(painterResource(tab.icon), null, Modifier.size(20.dp), tint = tint)
         Text(
             tab.label,
-            style = if (device == BridgeDevice.TITAN_2 || device == BridgeDevice.P26) {
-                MaterialTheme.typography.labelMedium
-            } else {
-                MaterialTheme.typography.labelSmall
-            },
+            style =
+                if (device == BridgeDevice.TITAN_2 || device == BridgeDevice.P26) {
+                    MaterialTheme.typography.labelMedium
+                } else {
+                    MaterialTheme.typography.labelSmall
+                },
             color = tint,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

@@ -50,8 +50,15 @@ internal fun BridgeDashboard(
     }
     val preview = manual.preview
     if (preview != null) {
-        Text("Selected sleep preview", style = MaterialTheme.typography.titleSmall)
-        Text("${preview.session.asleepMinutes()}m known asleep · ${actionLabel(preview.decision.action)}")
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(6.dp)) {
+                Text("Selected sleep preview", style = MaterialTheme.typography.labelSmall)
+                Text("${preview.session.asleepMinutes()}m known asleep", style = MaterialTheme.typography.titleMedium)
+                Text(sessionRatioLabel(preview.session), style = MaterialTheme.typography.labelSmall)
+                SleepStageRows(preview.session)
+                Text(actionLabel(preview.decision.action), style = MaterialTheme.typography.labelSmall)
+            }
+        }
     } else {
         Text("Open Sleep to preview source records. No import is triggered by preview.")
     }
@@ -65,6 +72,10 @@ internal fun BridgeSources(
     Text("Sources", style = MaterialTheme.typography.titleMedium)
     ConnectionCard(manual, actions.authorize, actions.permission, actions.forget)
     Text(manual.message, style = MaterialTheme.typography.bodySmall)
+    Text(
+        "Manual preview authorization is separate from automatic sync consent. Clearing the preview session does not stop sync.",
+        style = MaterialTheme.typography.bodySmall,
+    )
     if (manual.diagnostics.isBlank()) {
         Text("Preview sleep to obtain a sanitized API report.")
     } else {

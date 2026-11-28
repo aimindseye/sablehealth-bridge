@@ -19,9 +19,11 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w411dp-h411dp")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class R12PresentationTest {
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
@@ -88,8 +90,12 @@ class R12PresentationTest {
         compose.onNodeWithTag("r12-tab-SETTINGS").performClick()
         compose.onNodeWithTag("r12-setup").performScrollTo().performClick()
         compose.onNodeWithText("Setup later").performClick()
-        compose.runOnIdle { check(calls.isEmpty()) }
-        compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.runOnIdle {
+            check(calls.isEmpty())
+            val restored = BridgeUiPreferences(compose.activity.getSharedPreferences("r12-test", Context.MODE_PRIVATE))
+            check(!restored.setupPending)
+            compose.activity.onBackPressedDispatcher.onBackPressed()
+        }
         compose.onNodeWithTag("sync-manual").assertIsDisplayed()
     }
 

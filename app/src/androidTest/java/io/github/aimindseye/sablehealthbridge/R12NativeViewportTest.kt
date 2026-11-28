@@ -16,6 +16,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.aimindseye.sablehealthbridge.core.Action
 import io.github.aimindseye.sablehealthbridge.core.Decision
+import io.github.aimindseye.sablehealthbridge.core.OverlayInfo
 import io.github.aimindseye.sablehealthbridge.core.SleepSession
 import io.github.aimindseye.sablehealthbridge.core.Stage
 import io.github.aimindseye.sablehealthbridge.core.StageType
@@ -43,14 +44,21 @@ class R12NativeViewportTest {
         prefs.edit().clear().commit()
         val ui = BridgeUiPreferences(prefs, existingInstall = true)
         val report = SyncReport(SyncStatus.COMPLETE, 2, 1, 0, 1_790_000_000_000L)
-        val sync = mutableStateOf(SyncUiState(true, report = report, history = listOf(report)))
-        val manual = ScreenState(
-            connected = true,
-            permissions = true,
-            preview = Preview(fixtureSleep(), Decision(Action.ALREADY_IMPORTED)),
-            sessionCount = 1,
-            diagnostics = "Synthetic sanitized schema",
-        )
+        val history =
+            listOf(
+                report,
+                report.copy(imported = 0, finishedAt = report.finishedAt - 86400000),
+                report.copy(imported = 1, finishedAt = report.finishedAt - 172800000),
+            )
+        val sync = mutableStateOf(SyncUiState(true, report = report, history = history))
+        val manual =
+            ScreenState(
+                connected = true,
+                permissions = true,
+                preview = Preview(fixtureSleep(), Decision(Action.ALREADY_IMPORTED)),
+                sessionCount = 1,
+                diagnostics = "Synthetic sanitized schema",
+            )
         compose.setContent {
             BridgeTheme(appearance) {
                 BridgeHome(
@@ -62,41 +70,101 @@ class R12NativeViewportTest {
                 )
             }
         }
+        val failures = mutableListOf<String>()
+        val cases =
+            linkedMapOf<String, () -> Unit>(
+                "dashboard" to { dashboard(appearance) },
+                "sleep" to {
+                    compose.runOnIdle { sync.value = sync.value.copy(busy = true) }
+                    sleep(appearance)
+                },
+                "sleep-details" to { sleepDetails(appearance) },
+                "history" to { history(appearance) },
+                "sources" to { sources(appearance) },
+                "settings" to { settings(appearance) },
+                "setup" to { setup(appearance) },
+                "preview-off" to {
+                    compose.runOnIdle { sync.value = SyncUiState() }
+                    tab(BridgeTab.DASHBOARD)
+                    tag("sync-manual").assertIsEnabled().performClick()
+                    tag("preview-sleep").assertIsEnabled().performClick()
+                },
+            )
+        cases.forEach { (name, run) -> runGroup(name, failures, run) }
+        check(failures.isEmpty()) { "HOLD_R12_NATIVE: ${failures.joinToString("\n")}" }
+        compose.runOnIdle { check(calls == listOf("preview", "preview")) }
+    }
+
+    private fun runGroup(
+        name: String,
+        failures: MutableList<String>,
+        run: () -> Unit,
+    ) {
+        try {
+            run()
+        } catch (failure: AssertionError) {
+            failures.add("$name: ${failure.message}")
+        } catch (failure: IllegalStateException) {
+            failures.add("$name: ${failure.message}")
+        }
+    }
+
+    private fun dashboard(appearance: BridgeAppearance) {
+        tab(BridgeTab.DASHBOARD)
+        capture(appearance, "dashboard")
         BridgeTab.entries.forEach { full(tag("r12-tab-${it.name}")) }
         full(tag("sync-now"))
         full(tag("sync-manual"))
-        capture(appearance, "dashboard")
-        compose.runOnIdle { sync.value = sync.value.copy(busy = true) }
+    }
+
+    private fun sleep(appearance: BridgeAppearance) {
+        tab(BridgeTab.DASHBOARD)
         tag("sync-manual").assertIsEnabled().performClick()
+        capture(appearance, "sleep")
         full(tag("preview-sleep"))
         full(tag("sleep-details"))
         full(compose.onNodeWithText("Session ratio: 80% · estimate"))
         tag("apply-sleep").assertDoesNotExist()
-        capture(appearance, "sleep")
         tag("preview-sleep").performClick()
-        tag("sleep-details").performClick()
-        compose.onNodeWithText("Hide source details").assertIsDisplayed()
+    }
+
+    private fun sleepDetails(appearance: BridgeAppearance) {
+        tab(BridgeTab.DASHBOARD)
+        tab(BridgeTab.SLEEP)
+        tag("sleep-details").performScrollTo().performClick()
+        compose.onNodeWithText("Google summary: 60m asleep · 15m awake").performScrollTo().assertIsDisplayed()
         capture(appearance, "sleep-details")
+    }
+
+    private fun history(appearance: BridgeAppearance) {
         tab(BridgeTab.HISTORY)
-        compose.onNodeWithText("Last run complete · 2 imported · 0 held").assertIsDisplayed()
         capture(appearance, "history")
+        compose.onNodeWithText("Last run complete · 2 imported · 0 held").assertIsDisplayed()
+    }
+
+    private fun sources(appearance: BridgeAppearance) {
         tab(BridgeTab.SOURCES)
         full(tag("google-connect"))
         full(tag("health-connect"))
         compose.onNodeWithText("API diagnostics").performScrollTo().performClick()
         compose.onNodeWithText("Synthetic sanitized schema").performScrollTo().assertIsDisplayed()
         capture(appearance, "sources")
+    }
+
+    private fun settings(appearance: BridgeAppearance) {
         tab(BridgeTab.SETTINGS)
         capture(appearance, "settings")
+        full(tag("sync-toggle"))
+    }
+
+    private fun setup(appearance: BridgeAppearance) {
+        tab(BridgeTab.SETTINGS)
         tag("r12-setup").performScrollTo().performClick()
         compose.onNodeWithText("Next").performClick()
         capture(appearance, "setup")
+        full(tag("google-connect"))
+        full(tag("health-connect"))
         compose.onNodeWithText("Setup later").performClick()
-        tab(BridgeTab.DASHBOARD)
-        compose.runOnIdle { sync.value = SyncUiState() }
-        tag("sync-manual").assertIsEnabled().performClick()
-        tag("preview-sleep").assertIsEnabled().performClick()
-        compose.runOnIdle { check(calls == listOf("preview", "preview")) }
     }
 
     private fun fixtureSleep(): SleepSession {
@@ -115,6 +183,7 @@ class R12NativeViewportTest {
                 Stage(start.plusSeconds(2400), middle, StageType.REM),
                 Stage(middle, end, StageType.AWAKE),
             ),
+            overlayInfo = OverlayInfo(1, 0, 60, 60, 15, shortAwakeningMinutes = 15),
         )
     }
 
