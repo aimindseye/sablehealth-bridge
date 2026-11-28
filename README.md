@@ -1,4 +1,4 @@
-# Sable Health Bridge — R11.4
+# Sable Health Bridge — R12 candidate
 
 **Implementation accepted for owner integration; unattended-device acceptance pending. Not qualified for public distribution.** Native Android sleep-only Bridge for Google Health / Fitbit Air to Health Connect. Sable Health remains a read-only consumer. See [R11.4 implementation acceptance](docs/R114_IMPLEMENTATION_ACCEPTANCE_2026-11-26.md) and [open device follow-up #10](https://github.com/aimindseye/sablehealth-bridge/issues/10).
 
@@ -10,7 +10,7 @@ Manual preview reads the Google-wearables source family over a recent 14-calenda
 
 ## Automatic sleep synchronization
 
-Default OFF. Explicit enable requires sleep read/write and background read access, Google authorization and a salted account binding. The compact dashboard offers 15/30/60-minute intervals (default 30; choose before enabling), Sync now, Stop sync, aggregate recent run history and a manual preview/import fallback. WorkManager uses unique network-constrained periodic and immediate jobs; foreground opening can trigger a sync. First completed run reconciles 14 calendar days; recurring runs reconcile seven days. Timing is best effort and may be delayed by Android. Force-stop prevents normal unattended operation until reopened.
+Default OFF. Explicit enable requires sleep read/write and background read access, Google authorization and a salted account binding. The Dashboard offers Sync now and an always-accessible Preview sleep entry. Settings offers 15/30/60-minute intervals (default 30; choose before enabling), explicit enable/stop and appearance/device choices. History shows aggregate recent runs. Sleep and Sources expose manual review and sanitized diagnostics independently of automatic sync. WorkManager uses unique network-constrained periodic and immediate jobs; foreground opening can trigger a sync. First completed run reconciles 14 calendar days; recurring runs reconcile seven days. Timing is best effort and may be delayed by Android. Force-stop prevents normal unattended operation until reopened.
 
 Automatic writes are insert-only for eligible completed source records, using fresh Health Connect reconciliation inside a shared manual/automatic write lock. Exact matches are skipped and journaled. A private durable journal reserves an opaque identity before submission, records confirmation after readback, and holds unresolved attempts, missing previously observed records, conflicts and updates rather than blindly retrying or recreating them. No automatic updates or deletions. Another app may write concurrently; there is no cross-app atomic transaction. Stop or permission loss blocks subsequent writes once observed; a write already submitted can finish. Account changes or authorization requiring interaction pause automatic sync. No interactive authorization is launched from the worker.
 

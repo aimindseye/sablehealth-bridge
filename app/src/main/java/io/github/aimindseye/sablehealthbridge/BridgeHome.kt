@@ -71,20 +71,13 @@ internal fun BridgeHome(
                 key(tab, setup) {
                     if (setup) {
                         BridgeSetup(manual, actions, finishSetup)
-                    } else if (tab == BridgeTab.SLEEP) {
-                        BridgeScreen(manual, actions)
                     } else {
-                        Column(
-                            Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            BridgeTabContent(
-                                tab,
-                                BridgePresentation(manual, sync, actions, automatic, ui),
-                                { tab = it },
-                                { setup = true },
-                            )
-                        }
+                        BridgeTabContent(
+                            tab,
+                            BridgePresentation(manual, sync, actions, automatic, ui),
+                            { tab = it },
+                            { setup = true },
+                        )
                     }
                 }
             }
@@ -112,15 +105,24 @@ private fun BridgeTabContent(
     navigate: (BridgeTab) -> Unit,
     setup: () -> Unit,
 ) {
-    when (tab) {
-        BridgeTab.DASHBOARD -> BridgeDashboard(model, { navigate(BridgeTab.SLEEP) })
-        BridgeTab.HISTORY -> {
-            Text("Sync history", style = MaterialTheme.typography.titleMedium)
-            SyncHistoryPanel(model.sync.history)
+    if (tab == BridgeTab.SLEEP) {
+        BridgeScreen(model.manual, model.actions)
+    } else {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            when (tab) {
+                BridgeTab.DASHBOARD -> BridgeDashboard(model, { navigate(BridgeTab.SLEEP) })
+                BridgeTab.HISTORY -> {
+                    Text("Sync history", style = MaterialTheme.typography.titleMedium)
+                    SyncHistoryPanel(model.sync.history)
+                }
+                BridgeTab.SOURCES -> BridgeSources(model.manual, model.actions)
+                BridgeTab.SETTINGS -> BridgeSettings(model, setup)
+                BridgeTab.SLEEP -> Unit
+            }
         }
-        BridgeTab.SOURCES -> BridgeSources(model.manual, model.actions)
-        BridgeTab.SETTINGS -> BridgeSettings(model, setup)
-        BridgeTab.SLEEP -> Unit
     }
 }
 

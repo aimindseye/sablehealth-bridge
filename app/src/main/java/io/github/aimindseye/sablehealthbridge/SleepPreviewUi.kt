@@ -120,11 +120,14 @@ internal fun sessionRatioLabel(sleep: SleepSession): String {
     val valid = validSession(sleep, sleep.end)
     val complete = stages.firstOrNull()?.start == sleep.start && stages.lastOrNull()?.end == sleep.end
     val contiguous = stages.zipWithNext().all { (a, b) -> a.end == b.start }
-    if (!valid || !complete || !contiguous || stages.any { it.type == StageType.UNKNOWN }) {
+    val classified = stages.none { it.type == StageType.UNKNOWN }
+    if (!valid || !complete || !contiguous || !classified) {
         return "Session ratio: not available · incomplete stages"
     }
-    val asleep = stages.filter { it.type in ratioAsleepTypes }
-        .sumOf { Duration.between(it.start, it.end).toNanos() }
+    val asleep =
+        stages
+            .filter { it.type in ratioAsleepTypes }
+            .sumOf { Duration.between(it.start, it.end).toNanos() }
     val total = Duration.between(sleep.start, sleep.end).toNanos()
     val formatter = NumberFormat.getPercentInstance().apply { maximumFractionDigits = 1 }
     return "Session ratio: ${formatter.format(asleep.toDouble() / total)} · estimate"

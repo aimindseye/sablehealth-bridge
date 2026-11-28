@@ -7,7 +7,7 @@ COMMAND = (
     'gradle', '--no-daemon', '--console=plain', '--no-build-cache', '--rerun-tasks',
     '--continue',
     ':core:test', ':core:jacocoTestReport', ':app:createDebugUnitTestCoverageReport',
-    ':app:assembleDebug', ':app:assembleRelease', ':app:lintDebug', ':app:lintRelease',
+    ':app:assembleDebug', ':app:assembleDebugAndroidTest', ':app:assembleRelease', ':app:lintDebug', ':app:lintRelease',
     'detekt', 'ktlintCheck',
 )
 DELAYS = (30, 90)

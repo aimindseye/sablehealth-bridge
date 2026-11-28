@@ -34,6 +34,11 @@ jobs:
           "$sdkmanager" 'platforms;android-37.0' 'build-tools;36.0.0'
           gradle --no-daemon --console=plain :core:test :core:jacocoTestReport :app:createDebugUnitTestCoverageReport :app:assembleDebug :app:lintDebug
           python3 tools/check-coverage.py
+      - name: Differential coverage for pull requests
+        if: github.event_name == 'pull_request'
+        env:
+          COVERAGE_BASE: ${{ github.event.pull_request.base.sha }}
+        run: python3 tools/check_new_code_coverage.py --base "$COVERAGE_BASE"
       - name: Measure Python helper tests
         run: |
           python3 -m venv "$RUNNER_TEMP/sbr1-coverage"
