@@ -5,6 +5,4 @@ internal data class SyncActions(
     val disable: () -> Unit,
     val now: () -> Unit,
     val interval: (Int) -> Unit,
-    val manual: () -> Unit,
-    val about: () -> Unit,
 )

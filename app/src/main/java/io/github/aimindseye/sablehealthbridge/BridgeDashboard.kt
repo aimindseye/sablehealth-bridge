@@ -1,0 +1,108 @@
+package io.github.aimindseye.sablehealthbridge
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+
+@Composable
+internal fun BridgeDashboard(
+    model: BridgePresentation,
+    openSleep: () -> Unit,
+) {
+    val sync = model.sync
+    val manual = model.manual
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(syncStatusLabel(sync.notice ?: sync.report.status), Modifier.testTag("sync-status"))
+            SyncCounts(sync.report)
+            Text(
+                if (manual.connected) "Google preview authorized" else "Google preview: connect when needed",
+                style = MaterialTheme.typography.labelSmall,
+            )
+            Text(
+                if (manual.permissions) "Health Connect sleep access checked" else "Preview sleep access not checked",
+                style = MaterialTheme.typography.labelSmall,
+            )
+        }
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Button(
+            onClick = model.automatic.now,
+            enabled = sync.enabled && !sync.busy,
+            modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("sync-now"),
+        ) { Text("Sync now") }
+        Button(
+            onClick = openSleep,
+            modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("sync-manual"),
+        ) { Text("Preview sleep") }
+    }
+    val preview = manual.preview
+    if (preview != null) {
+        Text("Selected sleep preview", style = MaterialTheme.typography.titleSmall)
+        Text("${preview.session.asleepMinutes()}m known asleep · ${actionLabel(preview.decision.action)}")
+    } else {
+        Text("Open Sleep to preview source records. No import is triggered by preview.")
+    }
+}
+
+@Composable
+internal fun BridgeSources(
+    manual: ScreenState,
+    actions: ScreenActions,
+) {
+    Text("Sources", style = MaterialTheme.typography.titleMedium)
+    ConnectionCard(manual, actions.authorize, actions.permission, actions.forget)
+    Text(manual.message, style = MaterialTheme.typography.bodySmall)
+    if (manual.diagnostics.isBlank()) {
+        Text("Preview sleep to obtain a sanitized API report.")
+    } else {
+        SchemaDiagnostics(manual.diagnostics)
+    }
+    TextButton(onClick = actions.about, modifier = Modifier.heightIn(min = 48.dp)) { Text("Privacy & about") }
+}
+
+@Composable
+internal fun BridgeSettings(
+    model: BridgePresentation,
+    setup: () -> Unit,
+) {
+    Text("Settings", style = MaterialTheme.typography.titleMedium)
+    SyncScreen(model.sync, model.automatic)
+    Text("Appearance", style = MaterialTheme.typography.titleSmall)
+    Row(Modifier.fillMaxWidth()) {
+        BridgeAppearance.entries.forEach { value ->
+            TextButton(
+                onClick = { model.ui.chooseAppearance(value) },
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("appearance-${value.name}"),
+            ) { Text(if (model.ui.appearance == value) "${value.label} ✓" else value.label) }
+        }
+    }
+    Text("Device profile", style = MaterialTheme.typography.titleSmall)
+    BridgeDevice.entries.chunked(2).forEach { devices ->
+        Row(Modifier.fillMaxWidth()) {
+            devices.forEach { value ->
+                TextButton(
+                    onClick = { model.ui.chooseDevice(value) },
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("device-${value.name}"),
+                ) { Text(if (model.ui.device == value) "${value.label} ✓" else value.label) }
+            }
+        }
+    }
+    TextButton(onClick = setup, modifier = Modifier.heightIn(min = 48.dp).testTag("r12-setup")) {
+        Text("Setup wizard")
+    }
+    TextButton(onClick = model.actions.about, modifier = Modifier.heightIn(min = 48.dp)) { Text("Privacy & about") }
+    Text("DPAD / trackpad: select controls; Enter activates; Back returns to Dashboard.")
+}

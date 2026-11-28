@@ -3,15 +3,10 @@ package io.github.aimindseye.sablehealthbridge
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.lifecycleScope
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
@@ -90,41 +85,28 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val ui = BridgeUiPreferences(getSharedPreferences("sbr_ui", MODE_PRIVATE))
         setContent {
-            var manual by rememberSaveable { mutableStateOf(false) }
-            BackHandler(enabled = manual) { manual = false }
-            BridgeTheme {
-                if (manual) {
-                    BridgeScreen(
-                        controller.screen,
-                        ScreenActions(
-                            controller::authorize,
-                            controller::requestHealth,
-                            controller::preview,
-                            controller::applyPreview,
-                            { controller.forget() },
-                            about = { startActivity(Intent(this, PrivacyActivity::class.java)) },
-                            previous = { controller.selectRelative(-1) },
-                            next = { controller.selectRelative(1) },
-                            sync = { manual = false },
-                        ),
-                    )
-                } else {
-                    SyncScreen(
-                        sync.state,
-                        SyncActions(
-                            sync::enable,
-                            sync::disable,
-                            { sync.syncNow() },
-                            sync::chooseInterval,
-                            { manual = true },
-                            { startActivity(Intent(this, PrivacyActivity::class.java)) },
-                        ),
-                    )
-                }
+            BridgeTheme(ui.appearance) {
+                BridgeHome(controller.screen, sync.state, manualActions(), automaticActions(), ui)
             }
         }
     }
+
+    private fun manualActions() =
+        ScreenActions(
+            controller::authorize,
+            controller::requestHealth,
+            controller::preview,
+            controller::applyPreview,
+            { controller.forget() },
+            about = { startActivity(Intent(this, PrivacyActivity::class.java)) },
+            previous = { controller.selectRelative(-1) },
+            next = { controller.selectRelative(1) },
+        )
+
+    private fun automaticActions() =
+        SyncActions(sync::enable, sync::disable, { sync.syncNow() }, sync::chooseInterval)
 
     override fun onStart() {
         super.onStart()
