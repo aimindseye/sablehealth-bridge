@@ -48,11 +48,12 @@ internal fun BridgeTheme(
     appearance: BridgeAppearance = BridgeAppearance.SYSTEM,
     content: @Composable () -> Unit,
 ) {
-    val dark = when (appearance) {
-        BridgeAppearance.SYSTEM -> isSystemInDarkTheme()
-        BridgeAppearance.DARK -> true
-        BridgeAppearance.LIGHT -> false
-    }
+    val dark =
+        when (appearance) {
+            BridgeAppearance.SYSTEM -> isSystemInDarkTheme()
+            BridgeAppearance.DARK -> true
+            BridgeAppearance.LIGHT -> false
+        }
     val scheme =
         if (dark) {
             darkColorScheme(
@@ -189,9 +190,17 @@ private fun SessionControls(
 ) {
     if (state.sessionCount > 1) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            TextButton(onClick = actions.previous, enabled = !state.busy) { Text("Previous") }
+            TextButton(
+                onClick = actions.previous,
+                enabled = !state.busy,
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) { Text("Previous") }
             Text("${state.sessionIndex + 1} / ${state.sessionCount}", modifier = Modifier.padding(top = 12.dp))
-            TextButton(onClick = actions.next, enabled = !state.busy) { Text("Next") }
+            TextButton(
+                onClick = actions.next,
+                enabled = !state.busy,
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) { Text("Next") }
         }
     }
     if (state.heldCount > 0) {

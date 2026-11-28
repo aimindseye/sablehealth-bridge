@@ -33,7 +33,8 @@ class StartupTest {
 
     private fun verifyAndCapture(theme: String) {
         compose.onNodeWithText("Sable Health Bridge").assertIsDisplayed()
-        compose.onNodeWithTag("sync-toggle").assertIsDisplayed()
+        compose.onNodeWithText("Setup · 1/3").assertIsDisplayed()
+        compose.onNodeWithText("Setup later").performClick()
         compose.onNodeWithTag("sync-now").assertIsNotEnabled()
         compose.onNodeWithTag("sync-manual").assertIsDisplayed()
         val image =

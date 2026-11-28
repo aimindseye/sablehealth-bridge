@@ -18,7 +18,7 @@ class PrivacyScreenTest {
     @Test
     fun productionPrivacyEntryPointShowsBuildAndBoundaries() {
         compose.onNodeWithText("Privacy & about").assertIsDisplayed()
-        val version = "SB-R1 · ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
+        val version = "SB-R12 · ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
         val revision = "$version · ${BuildConfig.SOURCE_REVISION}"
         compose.onNodeWithText(revision).assertIsDisplayed()
         compose.onNodeWithText("Reads only Google Health sleep.", substring = true).assertIsDisplayed()

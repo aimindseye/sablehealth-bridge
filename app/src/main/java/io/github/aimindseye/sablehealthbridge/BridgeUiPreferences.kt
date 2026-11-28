@@ -19,7 +19,12 @@ internal enum class BridgeDevice(val label: String) {
 }
 
 /** Presentation settings only. Does not read, grant or modify any synchronization consent. */
-internal class BridgeUiPreferences(private val store: SharedPreferences) {
+internal class BridgeUiPreferences(
+    private val store: SharedPreferences,
+    existingInstall: Boolean = false,
+) {
+    val setupPending = !existingInstall && !store.getBoolean("setup_seen", false)
+
     var appearance by mutableStateOf(
         BridgeAppearance.entries.firstOrNull { it.name == store.getString("appearance", null) }
             ?: BridgeAppearance.SYSTEM,
@@ -31,6 +36,10 @@ internal class BridgeUiPreferences(private val store: SharedPreferences) {
             ?: BridgeDevice.AUTO,
     )
         private set
+
+    fun completeSetup() {
+        store.edit().putBoolean("setup_seen", true).apply()
+    }
 
     fun chooseAppearance(value: BridgeAppearance) {
         appearance = value

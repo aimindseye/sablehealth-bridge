@@ -27,6 +27,8 @@ import io.github.aimindseye.sablehealthbridge.core.OverlayInfo
 import io.github.aimindseye.sablehealthbridge.core.SleepSession
 import io.github.aimindseye.sablehealthbridge.core.SourceSleepInfo
 import io.github.aimindseye.sablehealthbridge.core.StageType
+import io.github.aimindseye.sablehealthbridge.core.validSession
+import java.text.NumberFormat
 import java.time.Duration
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -58,7 +60,7 @@ internal fun SleepCard(preview: Preview) {
     val sleep = preview.session
     val format = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT).withZone(ZoneId.systemDefault())
     Card(Modifier.fillMaxWidth().testTag("sleep-preview")) {
-        Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.padding(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(sessionLabel(sleep), style = MaterialTheme.typography.labelSmall)
             val hours = sleep.asleepMinutes() / MINUTES_PER_HOUR
             val minutes = sleep.asleepMinutes() % MINUTES_PER_HOUR
@@ -75,6 +77,10 @@ internal fun SleepCard(preview: Preview) {
             )
             StageBar(sleep)
             SleepStageRows(sleep)
+            Text(
+                sessionRatioLabel(sleep),
+                style = MaterialTheme.typography.labelSmall,
+            )
             SleepDetailsDisclosure(sleep)
             Text(actionLabel(preview.decision.action), style = MaterialTheme.typography.bodySmall)
         }
@@ -108,6 +114,23 @@ private fun SleepDetailsDisclosure(sleep: SleepSession) {
         sleep.overlayInfo?.let { OverlayDetails(sleep, it) }
     }
 }
+
+internal fun sessionRatioLabel(sleep: SleepSession): String {
+    val stages = sleep.stages
+    val valid = validSession(sleep, sleep.end)
+    val complete = stages.firstOrNull()?.start == sleep.start && stages.lastOrNull()?.end == sleep.end
+    val contiguous = stages.zipWithNext().all { (a, b) -> a.end == b.start }
+    if (!valid || !complete || !contiguous || stages.any { it.type == StageType.UNKNOWN }) {
+        return "Session ratio: not available · incomplete stages"
+    }
+    val asleep = stages.filter { it.type in ratioAsleepTypes }
+        .sumOf { Duration.between(it.start, it.end).toNanos() }
+    val total = Duration.between(sleep.start, sleep.end).toNanos()
+    val formatter = NumberFormat.getPercentInstance().apply { maximumFractionDigits = 1 }
+    return "Session ratio: ${formatter.format(asleep.toDouble() / total)} · estimate"
+}
+
+private val ratioAsleepTypes = setOf(StageType.LIGHT, StageType.DEEP, StageType.REM, StageType.ASLEEP)
 
 private fun sessionLabel(sleep: SleepSession): String {
     val source = sleep.sourceInfo

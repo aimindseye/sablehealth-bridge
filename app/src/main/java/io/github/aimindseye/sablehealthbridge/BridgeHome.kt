@@ -55,9 +55,13 @@ internal fun BridgeHome(
     ui: BridgeUiPreferences,
 ) {
     var tab by rememberSaveable { mutableStateOf(BridgeTab.DASHBOARD) }
-    var setup by rememberSaveable { mutableStateOf(false) }
+    var setup by rememberSaveable { mutableStateOf(ui.setupPending) }
+    val finishSetup = {
+        ui.completeSetup()
+        setup = false
+    }
     BackHandler(enabled = setup || tab != BridgeTab.DASHBOARD) {
-        if (setup) setup = false else tab = BridgeTab.DASHBOARD
+        if (setup) finishSetup() else tab = BridgeTab.DASHBOARD
     }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.safeDrawingPadding()) {
@@ -66,7 +70,7 @@ internal fun BridgeHome(
             Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp)) {
                 key(tab, setup) {
                     if (setup) {
-                        BridgeSetup(manual, actions) { setup = false }
+                        BridgeSetup(manual, actions, finishSetup)
                     } else if (tab == BridgeTab.SLEEP) {
                         BridgeScreen(manual, actions)
                     } else {
@@ -86,7 +90,7 @@ internal fun BridgeHome(
             }
             HorizontalDivider()
             BridgeNavigation(tab, ui.device) {
-                setup = false
+                if (setup) finishSetup()
                 tab = it
             }
         }

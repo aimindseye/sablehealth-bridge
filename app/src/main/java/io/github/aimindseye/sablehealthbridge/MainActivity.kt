@@ -85,7 +85,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val ui = BridgeUiPreferences(getSharedPreferences("sbr_ui", MODE_PRIVATE))
+        val previous = SyncSettings(syncPreferences(this))
+        val existing = previous.current() != null || previous.report().finishedAt > 0
+        val ui = BridgeUiPreferences(getSharedPreferences("sbr_ui", MODE_PRIVATE), existing)
         setContent {
             BridgeTheme(ui.appearance) {
                 BridgeHome(controller.screen, sync.state, manualActions(), automaticActions(), ui)
@@ -158,6 +160,7 @@ class MainActivity : ComponentActivity() {
 class PrivacyActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { BridgeTheme { PrivacyScreen { finish() } } }
+        val ui = BridgeUiPreferences(getSharedPreferences("sbr_ui", MODE_PRIVATE))
+        setContent { BridgeTheme(ui.appearance) { PrivacyScreen { finish() } } }
     }
 }
