@@ -24,7 +24,7 @@ internal data class SyncHoldReasons(
                     "source not ready",
                     "existing change needs review",
                     "conflict needs review",
-                    "previously imported",
+                    "previously verified; not reinserted",
                     "unconfirmed write",
                 ),
             ).filter { it.first > 0 }
@@ -47,8 +47,10 @@ internal fun decodeHoldReasons(
     held: Int,
 ): SyncHoldReasons? {
     if (raw == null || raw == "-") return null
-    val counts = raw.split(',').mapNotNull(String::toIntOrNull)
-    if (counts.size != HOLD_COUNT || raw.split(',').size != HOLD_COUNT) return null
-    if (counts.any { it < 0 } || counts.sumOf(Int::toLong) != held.toLong()) return null
-    return SyncHoldReasons(counts[0], counts[1], counts[2], counts[3], counts[4], counts[5])
+    return runCatching {
+        val counts = raw.split(',').map(String::toInt)
+        require(counts.size == HOLD_COUNT && counts.all { it >= 0 })
+        require(counts.sumOf { it.toLong() } == held.toLong())
+        SyncHoldReasons(counts[0], counts[1], counts[2], counts[3], counts[4], counts[5])
+    }.getOrNull()
 }

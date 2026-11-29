@@ -154,7 +154,7 @@ internal class BridgeController(
     fun applyPreview() {
         val candidate = screen.preview?.takeIf { it.decision.canWrite }
         val access = token
-        if (screen.busy || candidate == null || access == null) return
+        if (screen.busy || screen.boundReadOnly || candidate == null || access == null) return
         operations.execute("Rechecking both sources…") {
             val batch = services.batch(access)
             val fresh = batch.sessions.singleOrNull { it.key == candidate.session.key }

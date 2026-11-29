@@ -1,4 +1,4 @@
-# Sable Health Bridge — R12 candidate
+# Sable Health Bridge — R13 candidate
 
 **Implementation accepted for owner integration; unattended-device acceptance pending. Not qualified for public distribution.** Native Android sleep-only Bridge for Google Health / Fitbit Air to Health Connect. Sable Health remains a read-only consumer. See [R11.4 implementation acceptance](docs/R114_IMPLEMENTATION_ACCEPTANCE_2026-11-26.md) and [open device follow-up #10](https://github.com/aimindseye/sablehealth-bridge/issues/10).
 
@@ -31,3 +31,5 @@ Thanks to the [Google Health API](https://developers.google.com/health/) and [An
 ## Android testing and release qualification methodology
 
 See [Android testing methodology](docs/ANDROID_TESTING_METHODOLOGY.md) for the Q25-first emulator, instrumentation, visual regression and signed-device qualification requirements. This policy defines the migration; existing executable gates remain mandatory and the new runner is not yet implemented.
+
+R13: read-only Preview may silently use existing account-bound automatic consent; explicit manual Connect and fresh review are required for writes. History distinguishes scheduled, foreground, manual and enable runs, with aggregate hold reasons; old rows have unknown origin. Candidate analytics diagnostics report fixed field presence/types, never values. See `docs/R13_CONSOLIDATED_ACCEPTANCE.md`.

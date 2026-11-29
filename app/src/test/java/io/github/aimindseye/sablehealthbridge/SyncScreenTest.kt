@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -64,7 +65,8 @@ class SyncScreenTest {
         compose.onNodeWithText("Automatic sync on").assertIsDisplayed()
         compose.onNodeWithTag("sync-now").performClick()
         compose.onNodeWithTag("sync-manual").performClick()
-        compose.onNodeWithTag("preview-sleep").assertIsNotEnabled()
+        compose.onNodeWithTag("preview-sleep").assertIsEnabled()
+        compose.onNodeWithTag("apply-sleep").assertDoesNotExist()
         compose.onNodeWithTag("r12-tab-HISTORY").performClick()
         compose.onNodeWithText("Last run complete · 2 imported · 0 held").assertIsDisplayed()
         compose.onNodeWithTag("r12-tab-SETTINGS").performClick()

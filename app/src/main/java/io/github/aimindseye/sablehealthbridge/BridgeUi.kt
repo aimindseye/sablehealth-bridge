@@ -135,7 +135,7 @@ private fun PreviewActions(
             enabled = (state.connected || automaticEnabled) && !state.busy,
             modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("preview-sleep"),
         ) { Text(if (state.preview == null) "Preview recent sleep" else "Check again") }
-        if (state.connected && decision?.canWrite == true) {
+        if (state.connected && !state.boundReadOnly && decision?.canWrite == true) {
             Button(
                 onClick = actions.apply,
                 enabled = !state.busy,

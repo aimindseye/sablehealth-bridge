@@ -9,6 +9,7 @@ import io.github.aimindseye.sablehealthbridge.core.StageType
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -180,6 +181,52 @@ class BridgeControllerTest {
         check(service.writes == 0 && controller.screen.message.contains("changed"))
     }
 
+    @Test
+    fun boundPreviewDoesNotAuthorizeManualWritesAndRefreshesAfterRestart() {
+        val second = service.session.copy(key = service.session.key + "-second")
+        service.extra = listOf(second)
+        val restored = BridgeController(CoroutineScope(Dispatchers.Unconfined), service) {
+            SleepBatch(listOf(service.session, second))
+        }
+        restored.preview()
+        check(restored.screen.boundReadOnly && !restored.screen.connected)
+        check(restored.screen.preview?.session == service.session)
+        restored.selectRelative(1)
+        check(restored.screen.preview?.session == second)
+        restored.applyPreview()
+        check(service.writes == 0 && service.authorizations == 0)
+        restored.forget()
+        restored.preview()
+        check(restored.screen.boundReadOnly)
+        restored.authorize()
+        check(!restored.screen.boundReadOnly && restored.screen.preview == null)
+        restored.acceptAuthorization(listOf(SLEEP_SCOPE), "fixture-token")
+        restored.preview()
+        restored.applyPreview()
+        check(service.writes == 1)
+    }
+
+    @Test
+    fun permissionRefreshReportsActualAccessWithoutPrompting() =
+        runBlocking {
+            service.access = true
+            controller.refreshPermissions()
+            check(controller.screen.permissions && service.permissionCalls == 0)
+            connect()
+            controller.preview()
+            service.access = false
+            controller.refreshPermissions()
+            check(!controller.screen.permissions && controller.screen.preview == null)
+            service.failure = IllegalStateException()
+            controller.refreshPermissions()
+            check(!controller.screen.permissions)
+            service.failure = null
+            controller.authorize()
+            service.access = true
+            controller.refreshPermissions()
+            check(controller.screen.busy && !controller.screen.permissions)
+        }
+
     private fun connect() = controller.acceptAuthorization(listOf(SLEEP_SCOPE), "fixture-token")
 }
 
@@ -193,6 +240,7 @@ private class TestServices : BridgeServices {
     var inspections = 0
     var writes = 0
     var available = true
+    var access: Boolean? = null
     var failure: Exception? = null
     var writeFailure: Exception? = null
     var pending: CompletableDeferred<Unit>? = null
@@ -203,6 +251,11 @@ private class TestServices : BridgeServices {
     }
 
     override fun healthAvailable(): Boolean = available
+
+    override suspend fun healthAccess(): Boolean? {
+        failure?.let { throw it }
+        return access
+    }
 
     override fun requestPermissions() {
         permissionCalls++

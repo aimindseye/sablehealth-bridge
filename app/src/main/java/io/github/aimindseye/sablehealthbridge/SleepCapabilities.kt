@@ -25,6 +25,11 @@ internal fun capabilityReport(sleeps: List<JSONObject>): String {
     return "Candidate analytics fields (sleep/summary; not validated): ${labels.joinToString()}"
 }
 
+internal fun additionalFieldsPresent(
+    items: List<JSONObject>,
+    known: Set<String>,
+): Boolean = items.any { item -> item.keys().asSequence().any { it !in known && it !in candidateFields } }
+
 private fun capabilityType(value: Any?): String =
     when {
         value == null || value == JSONObject.NULL -> "NULL"
