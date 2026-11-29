@@ -185,9 +185,10 @@ class BridgeControllerTest {
     fun boundPreviewDoesNotAuthorizeManualWritesAndRefreshesAfterRestart() {
         val second = service.session.copy(key = service.session.key + "-second")
         service.extra = listOf(second)
-        val restored = BridgeController(CoroutineScope(Dispatchers.Unconfined), service) {
-            SleepBatch(listOf(service.session, second))
-        }
+        val restored =
+            BridgeController(CoroutineScope(Dispatchers.Unconfined), service) {
+                SleepBatch(listOf(service.session, second))
+            }
         restored.preview()
         check(restored.screen.boundReadOnly && !restored.screen.connected)
         check(restored.screen.preview?.session == service.session)

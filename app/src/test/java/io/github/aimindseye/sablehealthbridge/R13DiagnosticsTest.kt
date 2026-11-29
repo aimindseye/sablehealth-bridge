@@ -1,6 +1,8 @@
 package io.github.aimindseye.sablehealthbridge
 
+import io.github.aimindseye.sablehealthbridge.core.Action
 import io.github.aimindseye.sablehealthbridge.core.AutomaticSleepAction
+import io.github.aimindseye.sablehealthbridge.core.Decision
 import org.json.JSONObject
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -12,11 +14,12 @@ import org.robolectric.annotation.Config
 class R13DiagnosticsTest {
     @Test
     fun capabilityDiscoveryReportsOnlyFixedNamesAndTypes() {
-        val sleep = JSONObject()
-            .put("efficiency", 97.3)
-            .put("sleepScore", "private-score")
-            .put("private-key", "private-value")
-            .put("summary", JSONObject().put("sleepScore", 84).put("restlessness", JSONObject.NULL))
+        val sleep =
+            JSONObject()
+                .put("efficiency", 97.3)
+                .put("sleepScore", "private-score")
+                .put("private-key", "private-value")
+                .put("summary", JSONObject().put("sleepScore", 84).put("restlessness", JSONObject.NULL))
         sleep.put("interruptions", JSONObject().put("secret", "private"))
         val report = schemaReport(listOf(JSONObject().put("sleep", sleep)))
         check(report.contains("efficiency=NUMBER"))
@@ -34,8 +37,10 @@ class R13DiagnosticsTest {
         val legacy = parseSyncHistory("COMPLETE|100|1|2|3").single()
         check(legacy.trigger == SyncTrigger.UNKNOWN && legacy.holds == null)
         check(heldExplanation(legacy).contains("not recorded"))
-        val holds = AutomaticSleepAction.entries.filter { it.name.startsWith("HOLD_") }
-            .fold(SyncHoldReasons(deferred = 2)) { acc, action -> acc.record(action) }
+        val holds =
+            AutomaticSleepAction.entries
+                .filter { it.name.startsWith("HOLD_") }
+                .fold(SyncHoldReasons(deferred = 2)) { acc, action -> acc.record(action) }
         val report = SyncReport(SyncStatus.COMPLETE, 0, 2, 7, 200, SyncTrigger.SCHEDULED, holds)
         val raw = appendSyncHistory(listOf(legacy), report)
         check(parseSyncHistory(raw) == listOf(report, legacy))
@@ -57,9 +62,7 @@ class R13DiagnosticsTest {
         check(previewConnectionLabel(ScreenState(), SyncUiState(enabled = true)).contains("existing"))
         check(previewConnectionLabel(ScreenState(connected = true), SyncUiState()).contains("authorized"))
         check(previewConnectionLabel(ScreenState(boundReadOnly = true), SyncUiState()).contains("Read-only"))
-        val preview = Preview(testSleep(), io.github.aimindseye.sablehealthbridge.core.Decision(
-            io.github.aimindseye.sablehealthbridge.core.Action.INSERT,
-        ))
+        val preview = Preview(testSleep(), Decision(Action.INSERT))
         check(previewDecisionLabel(preview, true).contains("Connect manually"))
         check(previewDecisionLabel(preview, false) == "Import sleep")
     }

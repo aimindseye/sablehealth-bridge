@@ -43,20 +43,29 @@ class R12NativeViewportTest {
         val prefs = compose.activity.getSharedPreferences("r12-native", Context.MODE_PRIVATE)
         prefs.edit().clear().commit()
         val ui = BridgeUiPreferences(prefs, existingInstall = true)
-        val report = SyncReport(
-            SyncStatus.COMPLETE,
-            2,
-            1,
-            1,
-            1_790_000_000_000L,
-            SyncTrigger.SCHEDULED,
-            SyncHoldReasons(conflict = 1),
-        )
+        val report =
+            SyncReport(
+                SyncStatus.COMPLETE,
+                2,
+                1,
+                1,
+                1_790_000_000_000L,
+                SyncTrigger.SCHEDULED,
+                SyncHoldReasons(conflict = 1),
+            )
         val history =
             listOf(
                 report,
-                report.copy(imported = 0, finishedAt = report.finishedAt - 86400000, trigger = SyncTrigger.FOREGROUND),
-                report.copy(imported = 1, finishedAt = report.finishedAt - 172800000, trigger = SyncTrigger.MANUAL),
+                report.copy(
+                    imported = 0,
+                    finishedAt = report.finishedAt - 86400000,
+                    trigger = SyncTrigger.FOREGROUND,
+                ),
+                report.copy(
+                    imported = 1,
+                    finishedAt = report.finishedAt - 172800000,
+                    trigger = SyncTrigger.MANUAL,
+                ),
             )
         val sync = mutableStateOf(SyncUiState(true, report = report, history = history))
         val manual =

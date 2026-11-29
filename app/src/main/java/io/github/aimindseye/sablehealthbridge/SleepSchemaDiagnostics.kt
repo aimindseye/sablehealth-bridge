@@ -43,8 +43,9 @@ internal fun schemaReport(points: List<JSONObject>): String {
         appendLine(fieldReport("Metadata fields", metadata.filterNotNull(), metaFields))
         appendLine(fieldReport("Summary fields", sleeps.mapNotNull { it.optJSONObject("summary") }, summaryFields))
         appendLine(capabilityReport(sleeps))
-        val extra = additionalFieldsPresent(sleeps, sleepFields) ||
-            additionalFieldsPresent(sleeps.mapNotNull { it.optJSONObject("summary") }, summaryFields)
+        val extra =
+            additionalFieldsPresent(sleeps, sleepFields) ||
+                additionalFieldsPresent(sleeps.mapNotNull { it.optJSONObject("summary") }, summaryFields)
         appendLine("Other sleep/summary fields present: ${if (extra) "YES" else "NO"}")
         appendLine(fieldReport("Primary stage fields", stages, stageFields))
         appendLine(fieldReport("Awakening fields", awake, stageFields))

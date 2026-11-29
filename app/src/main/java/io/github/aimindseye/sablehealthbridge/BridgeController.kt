@@ -57,7 +57,13 @@ internal class BridgeController(
             operations.fail("Sleep-only scope was not confirmed")
         } else {
             token = access
-            screen = screen.copy(connected = true, busy = false, message = "Google sleep access authorized")
+            clearBatch()
+            screen = screen.copy(
+                connected = true,
+                busy = false,
+                preview = null,
+                message = "Google sleep access authorized",
+            )
         }
     }
 
@@ -69,7 +75,8 @@ internal class BridgeController(
     }
 
     suspend fun refreshPermissions() {
-        if (screen.busy) return
+        val before = screen
+        if (before.busy) return
         val granted =
             try {
                 services.healthAccess()
@@ -78,7 +85,8 @@ internal class BridgeController(
             } catch (_: Exception) {
                 false
             }
-        if (granted != null && !screen.busy) {
+        if (granted != null && screen === before) {
+            if (!granted) clearBatch()
             screen = screen.copy(permissions = granted, preview = screen.preview.takeIf { granted })
         }
     }
@@ -154,7 +162,11 @@ internal class BridgeController(
     fun applyPreview() {
         val candidate = screen.preview?.takeIf { it.decision.canWrite }
         val access = token
-        if (screen.busy || screen.boundReadOnly || candidate == null || access == null) return
+        val unavailable = candidate == null || access == null
+        if (screen.busy || screen.boundReadOnly || unavailable) return
+        // Re-establish non-null types after the combined guard.
+        requireNotNull(candidate)
+        requireNotNull(access)
         operations.execute("Rechecking both sources…") {
             val batch = services.batch(access)
             val fresh = batch.sessions.singleOrNull { it.key == candidate.session.key }

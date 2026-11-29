@@ -20,15 +20,25 @@ class R13BoundPreviewTest {
     @Test
     fun noConsentDoesNotContactGoogleAndValidConsentReadsOnly() =
         runBlocking {
-            check(readBoundPreview(settings, { error("No consent") }, { _, _ -> error("No identity") },
-                { error("No read") }) == null)
+            val absent =
+                readBoundPreview(
+                    settings,
+                    { error("No consent") },
+                    { _, _ -> error("No identity") },
+                    { error("No read") },
+                )
+            check(absent == null)
             val consent = settings.enable(fixture.salt, fixture.binding, fixture.minutes)
             var reads = 0
             val result =
-                readBoundPreview(settings, { grant }, { _, salt ->
-                    check(salt == consent.salt)
-                    consent.binding
-                }) { token ->
+                readBoundPreview(
+                    settings,
+                    { grant },
+                    { _, salt ->
+                        check(salt == consent.salt)
+                        consent.binding
+                    },
+                ) { token ->
                     check(token == "synthetic")
                     reads++
                     batch
