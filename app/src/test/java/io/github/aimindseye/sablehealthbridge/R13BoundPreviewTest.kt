@@ -28,6 +28,7 @@ class R13BoundPreviewTest {
                     { error("No read") },
                 )
             check(absent == null)
+            check(androidBoundPreview(RuntimeEnvironment.getApplication()) { error("No read") } == null)
             val consent = settings.enable(fixture.salt, fixture.binding, fixture.minutes)
             var reads = 0
             val result =
@@ -58,20 +59,23 @@ class R13BoundPreviewTest {
                     ProbeAuthorization(false, setOf(SLEEP_SCOPE), null),
                 )
             for (candidate in rejected) {
-                val result = runCatching {
-                    readBoundPreview(settings, { candidate }, { _, _ -> error("Unexpected identity") }) {
-                        error("Unexpected read")
+                val result =
+                    runCatching {
+                        readBoundPreview(settings, { candidate }, { _, _ -> error("Unexpected identity") }) {
+                            error("Unexpected read")
+                        }
                     }
-                }
                 check(result.exceptionOrNull() is Hold)
             }
-            val mismatch = runCatching {
-                readBoundPreview(settings, { grant }, { _, _ -> "wrong" }) { error("Unexpected read") }
-            }
+            val mismatch =
+                runCatching {
+                    readBoundPreview(settings, { grant }, { _, _ -> "wrong" }) { error("Unexpected read") }
+                }
             check(mismatch.exceptionOrNull() is Hold && settings.current() == consent)
-            val cancelled = runCatching {
-                readBoundPreview(settings, { throw CancellationException() }, { _, _ -> consent.binding }) { batch }
-            }
+            val cancelled =
+                runCatching {
+                    readBoundPreview(settings, { throw CancellationException() }, { _, _ -> consent.binding }) { batch }
+                }
             check(cancelled.exceptionOrNull() is CancellationException)
         }
 
@@ -81,23 +85,24 @@ class R13BoundPreviewTest {
             for (stage in 0..2) {
                 val consent = settings.enable(fixture.salt, fixture.binding, fixture.minutes)
                 var reads = 0
-                val result = runCatching {
-                    readBoundPreview(
-                        settings,
-                        {
-                            if (stage == 0) settings.stop()
-                            grant
-                        },
-                        { _, _ ->
-                            if (stage == 1) settings.stop()
-                            consent.binding
-                        },
-                    ) {
-                        reads++
-                        if (stage == 2) settings.stop()
-                        batch
+                val result =
+                    runCatching {
+                        readBoundPreview(
+                            settings,
+                            {
+                                if (stage == 0) settings.stop()
+                                grant
+                            },
+                            { _, _ ->
+                                if (stage == 1) settings.stop()
+                                consent.binding
+                            },
+                        ) {
+                            reads++
+                            if (stage == 2) settings.stop()
+                            batch
+                        }
                     }
-                }
                 check(result.exceptionOrNull() is Hold && settings.current() == null)
                 check(reads == if (stage == 2) 1 else 0)
             }

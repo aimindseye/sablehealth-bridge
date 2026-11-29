@@ -37,7 +37,6 @@ internal class BridgeController(
             operations.screen = value
         }
     private var token: String? = null
-    private var sessions = emptyList<SleepSession>()
 
     fun authorize() {
         if (screen.busy) return
@@ -52,24 +51,25 @@ internal class BridgeController(
     ) {
         if (!scopeAccepted(scopes, access)) {
             token = null
-            clearBatch()
+            operations.clearBatch()
             screen = screen.copy(connected = false)
             operations.fail("Sleep-only scope was not confirmed")
         } else {
             token = access
-            clearBatch()
-            screen = screen.copy(
-                connected = true,
-                busy = false,
-                preview = null,
-                message = "Google sleep access authorized",
-            )
+            operations.clearBatch()
+            screen =
+                screen.copy(
+                    connected = true,
+                    busy = false,
+                    preview = null,
+                    message = "Google sleep access authorized",
+                )
         }
     }
 
     fun authorizationFailed(message: String = "Google authorization failed; verify Android OAuth registration") {
         token = null
-        clearBatch()
+        operations.clearBatch()
         screen = screen.copy(connected = false)
         operations.fail(message)
     }
@@ -86,7 +86,7 @@ internal class BridgeController(
                 false
             }
         if (granted != null && screen === before) {
-            if (!granted) clearBatch()
+            if (!granted) operations.clearBatch()
             screen = screen.copy(permissions = granted, preview = screen.preview.takeIf { granted })
         }
     }
@@ -117,7 +117,7 @@ internal class BridgeController(
         if (screen.busy) return
         val access = token
         if (access == null && boundPreview == null) return operations.fail("Connect Google Health first")
-        clearBatch()
+        operations.clearBatch()
         operations.execute("Reading recent sleep sessions…") {
             val batch =
                 if (access != null) {
@@ -125,38 +125,14 @@ internal class BridgeController(
                 } else {
                     boundPreview?.invoke() ?: throw Hold("Connect Google Health first")
                 }
-            showBatch(batch, access == null)
-        }
-    }
-
-    private suspend fun showBatch(
-        batch: SleepBatch,
-        readOnly: Boolean,
-    ) {
-        sessions = batch.sessions
-        screen =
-            screen.copy(
-                sessionCount = sessions.size,
-                heldCount = batch.heldCount,
-                diagnostics = batch.diagnostics,
-                boundReadOnly = readOnly,
-            )
-        if (sessions.isEmpty()) {
-            screen = screen.copy(message = "No eligible completed sleep; review diagnostics")
-        } else {
-            operations.inspectAt(sessions[0], 0, services)
+            operations.showBatch(batch, access == null, services)
         }
     }
 
     fun selectRelative(step: Int) {
-        if (screen.busy || sessions.size < 2) return
-        val index = (screen.sessionIndex + step).mod(sessions.size)
-        operations.execute("Checking selected sleep…") { operations.inspectAt(sessions[index], index, services) }
-    }
-
-    private fun clearBatch() {
-        sessions = emptyList()
-        screen = screen.copy(sessionCount = 0, sessionIndex = 0, heldCount = 0, diagnostics = "", boundReadOnly = false)
+        if (screen.busy || operations.sessions.size < 2) return
+        val index = (screen.sessionIndex + step).mod(operations.sessions.size)
+        operations.execute("Checking selected sleep…") { operations.inspectAt(operations.sessions[index], index, services) }
     }
 
     fun applyPreview() {
@@ -176,7 +152,7 @@ internal class BridgeController(
     fun forget(force: Boolean = false) {
         if (screen.busy && !force) return
         token = null
-        clearBatch()
+        operations.clearBatch()
         screen = screen.copy(connected = false, preview = null, busy = false, message = "Local session cleared")
     }
 }

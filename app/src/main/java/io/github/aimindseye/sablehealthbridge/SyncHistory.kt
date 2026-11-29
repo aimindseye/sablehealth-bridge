@@ -3,6 +3,8 @@ package io.github.aimindseye.sablehealthbridge
 private const val MAX_SYNC_HISTORY = 5
 private const val LEGACY_FIELDS = 5
 private const val HISTORY_FIELDS = 7
+private const val TRIGGER_FIELD = 5
+private const val HOLD_FIELD = 6
 
 /** Aggregate run metadata only, without sleep times, durations, account names or record IDs. */
 internal fun appendSyncHistory(
@@ -30,8 +32,7 @@ internal fun parseSyncHistory(raw: String): List<SyncReport> =
         .mapNotNull(::parseSyncReport)
         .toList()
 
-internal fun syncTrigger(raw: String?): SyncTrigger =
-    SyncTrigger.entries.firstOrNull { it.name == raw } ?: SyncTrigger.UNKNOWN
+internal fun syncTrigger(raw: String?): SyncTrigger = SyncTrigger.entries.firstOrNull { it.name == raw } ?: SyncTrigger.UNKNOWN
 
 private fun parseSyncReport(line: String): SyncReport? =
     runCatching {
@@ -47,7 +48,7 @@ private fun parseSyncReport(line: String): SyncReport? =
             counts[1],
             counts[2],
             finished,
-            syncTrigger(fields.getOrNull(5)),
-            decodeHoldReasons(fields.getOrNull(6), counts[2]),
+            syncTrigger(fields.getOrNull(TRIGGER_FIELD)),
+            decodeHoldReasons(fields.getOrNull(HOLD_FIELD), counts[2]),
         )
     }.getOrNull()
