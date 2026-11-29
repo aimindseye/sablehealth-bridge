@@ -41,7 +41,6 @@ internal class BridgeOperations(
         screen = screen.copy(sessionCount = 0, sessionIndex = 0, heldCount = 0, diagnostics = "", boundReadOnly = false)
     }
 
-
     suspend fun inspectAt(
         session: SleepSession,
         index: Int,
