@@ -44,8 +44,11 @@ internal object R12RenderedFrame {
     private fun supported(image: Bitmap): Boolean =
         (image.width == SIDE && image.height == SIDE) || (image.width == TITAN_WIDTH && image.height == TITAN_HEIGHT)
 
-    private fun pixel(image: Bitmap, x: Int, y: Int): Int =
-        image.getPixel(x * image.width / SIDE, y * image.height / SIDE)
+    private fun pixel(
+        image: Bitmap,
+        x: Int,
+        y: Int,
+    ): Int = image.getPixel(x * image.width / SIDE, y * image.height / SIDE)
 
     private fun sample(
         image: Bitmap,
