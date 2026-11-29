@@ -132,7 +132,9 @@ internal class BridgeController(
     fun selectRelative(step: Int) {
         if (screen.busy || operations.sessions.size < 2) return
         val index = (screen.sessionIndex + step).mod(operations.sessions.size)
-        operations.execute("Checking selected sleep…") { operations.inspectAt(operations.sessions[index], index, services) }
+        operations.execute("Checking selected sleep…") {
+            operations.inspectAt(operations.sessions[index], index, services)
+        }
     }
 
     fun applyPreview() {

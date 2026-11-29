@@ -95,7 +95,9 @@ internal fun triggerLabel(trigger: SyncTrigger): String =
         SyncTrigger.ENABLE -> "Enabled sync"
     }
 
-internal fun heldExplanation(report: SyncReport): String = report.holds?.description() ?: "Held reason not recorded; review sleep preview"
+private const val UNKNOWN_HELD_REASON = "Held reason not recorded; review sleep preview"
+
+internal fun heldExplanation(report: SyncReport): String = report.holds?.description() ?: UNKNOWN_HELD_REASON
 
 @Composable
 private fun SyncInterval(

@@ -32,7 +32,7 @@ internal fun parseSyncHistory(raw: String): List<SyncReport> =
         .mapNotNull(::parseSyncReport)
         .toList()
 
-internal fun syncTrigger(raw: String?): SyncTrigger = SyncTrigger.entries.firstOrNull { it.name == raw } ?: SyncTrigger.UNKNOWN
+internal fun syncTrigger(raw: String?): SyncTrigger = SyncTrigger.entries.find { it.name == raw } ?: SyncTrigger.UNKNOWN
 
 private fun parseSyncReport(line: String): SyncReport? =
     runCatching {

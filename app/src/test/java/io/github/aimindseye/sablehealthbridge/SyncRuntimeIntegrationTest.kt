@@ -79,7 +79,8 @@ class SyncRuntimeIntegrationTest {
                         .build()
                 manager
                     .enqueueUniquePeriodicWork(SYNC_PERIODIC_WORK, ExistingPeriodicWorkPolicy.KEEP, legacy)
-                    .result.get(SYNC_WAIT_SECONDS, TimeUnit.SECONDS)
+                    .result
+                    .get(SYNC_WAIT_SECONDS, TimeUnit.SECONDS)
                 scheduler.schedule(consent, replace = false)
                 scheduler.schedule(consent, replace = false)
                 val first =

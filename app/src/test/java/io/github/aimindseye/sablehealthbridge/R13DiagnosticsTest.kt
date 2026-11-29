@@ -52,7 +52,8 @@ class R13DiagnosticsTest {
         check(decodeHoldReasons("1,2,3,4,5", 15) == null)
         check(decodeHoldReasons("-", 0) == null)
         check(runCatching { holds.record(AutomaticSleepAction.INSERT_NEW) }.isFailure)
-        check(SyncTrigger.entries.map(::triggerLabel).distinct().size == SyncTrigger.entries.size)
+        val labels = SyncTrigger.entries.map(::triggerLabel)
+        check(labels.distinct().size == SyncTrigger.entries.size)
         check(syncTrigger("untrusted") == SyncTrigger.UNKNOWN)
     }
 

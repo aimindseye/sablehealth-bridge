@@ -50,8 +50,7 @@ internal class AndroidSyncScheduler(
                     .setConstraints(connectedNetwork)
                     .setInputData(
                         workDataOf(SYNC_GENERATION to consent.generation, SYNC_TRIGGER to SyncTrigger.SCHEDULED.name),
-                    )
-                    .addTag(TRIGGER_SCHEMA_TAG)
+                    ).addTag(TRIGGER_SCHEMA_TAG)
                     .build()
             val existing =
                 manager.getWorkInfosForUniqueWork(SYNC_PERIODIC_WORK).get(SCHEDULER_TIMEOUT, TimeUnit.SECONDS)
