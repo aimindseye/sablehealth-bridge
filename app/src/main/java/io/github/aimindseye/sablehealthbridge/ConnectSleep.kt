@@ -61,6 +61,8 @@ internal class ConnectSleep(
 
     fun available(): Boolean = store.available()
 
+    suspend fun hasSleepAccess(): Boolean = available() && store.granted().containsAll(SLEEP_PERMISSIONS)
+
     private suspend fun requireAccess() {
         if (!available()) throw Hold("Health Connect unavailable or needs update")
         if (!store.granted().containsAll(SLEEP_PERMISSIONS)) {

@@ -80,7 +80,8 @@ internal class SyncCoordinator(
     fun syncNow(restore: Boolean = false) {
         val consent = settings.current()
         if (consent != null && !state.busy) {
-            launchSchedule(consent, restore, replace = false, if (restore) SyncTrigger.FOREGROUND else SyncTrigger.MANUAL)
+            val trigger = if (restore) SyncTrigger.FOREGROUND else SyncTrigger.MANUAL
+            launchSchedule(consent, restore, replace = false, trigger = trigger)
         }
     }
 

@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import io.github.aimindseye.sablehealthbridge.core.OverlayInfo
 import io.github.aimindseye.sablehealthbridge.core.SleepSession
 import io.github.aimindseye.sablehealthbridge.core.SourceSleepInfo
+import io.github.aimindseye.sablehealthbridge.core.SourceStageSummary
 import io.github.aimindseye.sablehealthbridge.core.StageType
 import io.github.aimindseye.sablehealthbridge.core.validSession
 import java.text.NumberFormat
@@ -56,7 +57,10 @@ private const val MINUTES_PER_HOUR = 60
 private val uncertainSourceTypes = setOf("RESTLESS", "OTHER", "MISSING", "SLEEP_STAGE_TYPE_UNSPECIFIED")
 
 @Composable
-internal fun SleepCard(preview: Preview) {
+internal fun SleepCard(
+    preview: Preview,
+    readOnly: Boolean = false,
+) {
     val sleep = preview.session
     val format = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT).withZone(ZoneId.systemDefault())
     Card(Modifier.fillMaxWidth().testTag("sleep-preview")) {
@@ -82,7 +86,7 @@ internal fun SleepCard(preview: Preview) {
                 style = MaterialTheme.typography.labelSmall,
             )
             SleepDetailsDisclosure(sleep)
-            Text(actionLabel(preview.decision.action), style = MaterialTheme.typography.bodySmall)
+            Text(previewDecisionLabel(preview, readOnly), style = MaterialTheme.typography.bodySmall)
         }
     }
 }
@@ -175,7 +179,7 @@ private fun SourceDetails(sleep: SleepSession) {
 }
 
 @Composable
-private fun SourceStageSummaries(stages: List<io.github.aimindseye.sablehealthbridge.core.SourceStageSummary>) {
+private fun SourceStageSummaries(stages: List<SourceStageSummary>) {
     if (stages.isNotEmpty()) {
         Text("Google stage summary", style = MaterialTheme.typography.labelMedium)
         stages.forEach { stage ->

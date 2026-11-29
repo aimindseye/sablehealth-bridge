@@ -3,12 +3,15 @@ package io.github.aimindseye.sablehealthbridge
 import io.github.aimindseye.sablehealthbridge.core.Decision
 import io.github.aimindseye.sablehealthbridge.core.SleepSession
 import io.github.aimindseye.sablehealthbridge.core.scopeAccepted
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 
 internal interface BridgeServices {
     fun authorize()
 
     fun healthAvailable(): Boolean
+
+    suspend fun healthAccess(): Boolean? = null
 
     fun requestPermissions()
 
@@ -63,6 +66,21 @@ internal class BridgeController(
         clearBatch()
         screen = screen.copy(connected = false)
         operations.fail(message)
+    }
+
+    suspend fun refreshPermissions() {
+        if (screen.busy) return
+        val granted =
+            try {
+                services.healthAccess()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                false
+            }
+        if (granted != null && !screen.busy) {
+            screen = screen.copy(permissions = granted, preview = screen.preview.takeIf { granted })
+        }
     }
 
     fun requestHealth() {

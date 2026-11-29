@@ -117,7 +117,7 @@ internal fun BridgeScreen(
             if (state.boundReadOnly) {
                 Text("Automatic account · read-only preview", style = MaterialTheme.typography.labelSmall)
             }
-            state.preview?.let { SleepCard(it) }
+            state.preview?.let { SleepCard(it, state.boundReadOnly) }
         }
     }
 }
@@ -156,7 +156,7 @@ internal fun ConnectionCard(
         Column(Modifier.padding(horizontal = 8.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Column(Modifier.weight(1f).padding(top = 8.dp)) {
-                    Text("Google Health", style = MaterialTheme.typography.titleSmall)
+                    Text("Google Health · manual preview", style = MaterialTheme.typography.titleSmall)
                     Text(
                         if (state.connected) "Authorized" else "Not connected",
                         style = MaterialTheme.typography.labelSmall,
@@ -247,7 +247,7 @@ internal fun PrivacyScreen(back: () -> Unit) {
         ) {
             Text("Privacy & about", style = MaterialTheme.typography.titleLarge)
             Text(
-                "SB-R12 · ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) · " +
+                "SB-R13 · ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) · " +
                     BuildConfig.SOURCE_REVISION,
             )
             Text(
@@ -259,7 +259,8 @@ internal fun PrivacyScreen(back: () -> Unit) {
                     "inserts only new completed sleep. Other apps' records are never altered.",
             )
             Text(
-                "Automatic sync retains a salted account binding, opaque import identities, and aggregate status " +
+                "Preview can silently read the bound automatic account without enabling manual writes. " +
+                    "Automatic sync retains a salted account binding, opaque import identities, and aggregate status " +
                     "locally. No tokens or raw sleep records are persisted. " +
                     "Stop sync to prevent new automatic writes. " +
                     "An already submitted write may complete. Revoke access in Google account settings.",

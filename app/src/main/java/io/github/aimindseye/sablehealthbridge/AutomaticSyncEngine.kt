@@ -45,8 +45,7 @@ internal data class SyncReport(
     val held: Int = 0,
     val finishedAt: Long = 0,
     val trigger: SyncTrigger = SyncTrigger.UNKNOWN,
-    val sourceHeld: Int? = null,
-    val policyHeld: Int? = null,
+    val holds: SyncHoldReasons? = null,
 )
 
 internal class SyncHalt(
@@ -92,7 +91,7 @@ internal suspend fun runAutomaticSync(
         if (ports.identity(access, consent.salt) != consent.binding) throw SyncHalt(SyncStatus.ACCOUNT_CHANGED)
         ports.guard(consent)
         val batch = ports.batch(access, consent.initial)
-        report = report.copy(held = batch.heldCount, sourceHeld = batch.heldCount, policyHeld = 0)
+        report = report.copy(held = batch.heldCount, holds = SyncHoldReasons(deferred = batch.heldCount))
         for (session in batch.sessions) {
             ports.guard(consent)
             report = reconcileAutomatic(session, ports, now, report)
@@ -138,6 +137,6 @@ private suspend fun reconcileAutomatic(
             ports.confirm(session)
             report.copy(verified = report.verified + 1)
         }
-        else -> report.copy(held = report.held + 1, policyHeld = requireNotNull(report.policyHeld) + 1)
+        else -> report.copy(held = report.held + 1, holds = requireNotNull(report.holds).record(action))
     }
 }

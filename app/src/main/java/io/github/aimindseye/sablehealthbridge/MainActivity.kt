@@ -18,10 +18,13 @@ import io.github.aimindseye.sablehealthbridge.core.Decision
 import io.github.aimindseye.sablehealthbridge.core.SLEEP_SCOPE
 import io.github.aimindseye.sablehealthbridge.core.SleepSession
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.ZoneId
 import java.util.concurrent.TimeUnit
+
+private const val PREVIEW_AUTH_TIMEOUT_SECONDS = 30L
 
 internal data class Preview(
     val session: SleepSession,
@@ -45,7 +48,9 @@ class MainActivity : ComponentActivity() {
     private val sync = SyncCoordinator(this)
     private val health by lazy { ConnectSleep(this) }
     private val auth by lazy { Identity.getAuthorizationClient(this) }
-    private val controller: BridgeController by lazy { BridgeController(lifecycleScope, services, ::previewWithConsent) }
+    private val controller: BridgeController by lazy {
+        BridgeController(lifecycleScope, services, ::previewWithConsent)
+    }
     private val consent =
         registerForActivityResult(
             ActivityResultContracts.StartIntentSenderForResult(),
@@ -68,6 +73,8 @@ class MainActivity : ComponentActivity() {
             override fun authorize() = launchAuthorization()
 
             override fun healthAvailable(): Boolean = health.available()
+
+            override suspend fun healthAccess(): Boolean = health.hasSleepAccess()
 
             override fun requestPermissions() = healthConsent.launch(SLEEP_PERMISSIONS)
 
@@ -105,7 +112,11 @@ class MainActivity : ComponentActivity() {
                 settings,
                 authorize = {
                     val result =
-                        Tasks.await(auth.authorize(probeAuthorizationRequest()), 30L, TimeUnit.SECONDS)
+                        Tasks.await(
+                            auth.authorize(probeAuthorizationRequest()),
+                            PREVIEW_AUTH_TIMEOUT_SECONDS,
+                            TimeUnit.SECONDS,
+                        )
                     ProbeAuthorization(result.hasResolution(), result.grantedScopes.orEmpty(), result.accessToken)
                 },
                 identity = ::readAccountBinding,
@@ -135,6 +146,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         sync.syncNow(restore = true)
+        lifecycleScope.launch { controller.refreshPermissions() }
     }
 
     override fun onStop() {

@@ -47,10 +47,13 @@ internal class AndroidSyncScheduler(
                 PeriodicWorkRequestBuilder<AutomaticSyncWorker>(consent.minutes.toLong(), TimeUnit.MINUTES)
                     .setInitialDelay(consent.minutes.toLong(), TimeUnit.MINUTES)
                     .setConstraints(connectedNetwork)
-                    .setInputData(workDataOf(SYNC_GENERATION to consent.generation, SYNC_TRIGGER to SyncTrigger.SCHEDULED.name))
+                    .setInputData(
+                        workDataOf(SYNC_GENERATION to consent.generation, SYNC_TRIGGER to SyncTrigger.SCHEDULED.name),
+                    )
                     .addTag("sbr-trigger-v1")
                     .build()
-            val existing = manager.getWorkInfosForUniqueWork(SYNC_PERIODIC_WORK).get(SCHEDULER_TIMEOUT, TimeUnit.SECONDS)
+            val existing =
+                manager.getWorkInfosForUniqueWork(SYNC_PERIODIC_WORK).get(SCHEDULER_TIMEOUT, TimeUnit.SECONDS)
             val legacy = existing.any { !it.state.isFinished && "sbr-trigger-v1" !in it.tags }
             val policy = if (replace || legacy) ExistingPeriodicWorkPolicy.UPDATE else ExistingPeriodicWorkPolicy.KEEP
             val operation = manager.enqueueUniquePeriodicWork(SYNC_PERIODIC_WORK, policy, request)
