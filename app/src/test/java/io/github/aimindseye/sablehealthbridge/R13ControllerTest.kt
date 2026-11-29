@@ -4,8 +4,6 @@ import io.github.aimindseye.sablehealthbridge.core.Action
 import io.github.aimindseye.sablehealthbridge.core.Decision
 import io.github.aimindseye.sablehealthbridge.core.SLEEP_SCOPE
 import io.github.aimindseye.sablehealthbridge.core.SleepSession
-import io.github.aimindseye.sablehealthbridge.core.Stage
-import io.github.aimindseye.sablehealthbridge.core.StageType
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -14,16 +12,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import java.time.Instant
-
-internal fun testSleep(): SleepSession {
-    val start = Instant.parse("2025-01-01T23:00:00Z")
-    val stages =
-        StageType.entries.mapIndexed { index, type ->
-            Stage(start.plusSeconds(index * 600L), start.plusSeconds((index + 1) * 600L), type)
-        }
-    return SleepSession("fixture", start, stages.last().end, null, null, stages)
-}
+import java.util.UUID
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -81,7 +70,7 @@ class R13ControllerTest {
     private fun connect() = controller.acceptAuthorization(listOf(SLEEP_SCOPE), fixtureAccess)
 }
 
-private val fixtureAccess = java.util.UUID.randomUUID().toString()
+private val fixtureAccess = UUID.randomUUID().toString()
 
 private class R13TestServices : BridgeServices {
     var session = testSleep()

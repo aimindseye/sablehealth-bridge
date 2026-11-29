@@ -54,6 +54,13 @@ internal fun decodeHoldReasons(
         val counts = raw.split(',').map(String::toInt)
         require(counts.size == HOLD_COUNT && counts.all { it >= 0 })
         require(counts.sumOf { it.toLong() } == held.toLong())
-        SyncHoldReasons(counts[0], counts[1], counts[2], counts[CONFLICT_INDEX], counts[SEEN_INDEX], counts[UNCERTAIN_INDEX])
+        SyncHoldReasons(
+            counts[0],
+            counts[1],
+            counts[2],
+            counts[CONFLICT_INDEX],
+            counts[SEEN_INDEX],
+            counts[UNCERTAIN_INDEX],
+        )
     }.getOrNull()
 }
