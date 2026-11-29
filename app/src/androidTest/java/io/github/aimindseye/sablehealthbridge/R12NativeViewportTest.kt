@@ -18,6 +18,9 @@ import io.github.aimindseye.sablehealthbridge.core.Action
 import io.github.aimindseye.sablehealthbridge.core.Decision
 import io.github.aimindseye.sablehealthbridge.core.OverlayInfo
 import io.github.aimindseye.sablehealthbridge.core.SleepSession
+import io.github.aimindseye.sablehealthbridge.core.SourceSleepInfo
+import io.github.aimindseye.sablehealthbridge.core.SourceSleepSummary
+import io.github.aimindseye.sablehealthbridge.core.SourceStageSummary
 import io.github.aimindseye.sablehealthbridge.core.Stage
 import io.github.aimindseye.sablehealthbridge.core.StageType
 import org.junit.Rule
@@ -68,23 +71,32 @@ class R12NativeViewportTest {
                 ),
             )
         val sync = mutableStateOf(SyncUiState(true, report = report, history = history))
-        val manual =
-            mutableStateOf(
-                ScreenState(
-                    connected = false,
-                    permissions = true,
-                    preview = Preview(fixtureSleep(), Decision(Action.ALREADY_IMPORTED)),
-                    sessionCount = 1,
-                    diagnostics = "Synthetic sanitized schema",
-                    boundReadOnly = true,
-                ),
+        val loaded =
+            ScreenState(
+                permissions = true,
+                preview = Preview(fixtureSleep(), Decision(Action.ALREADY_IMPORTED)),
+                sessionCount = 1,
+                diagnostics = "Synthetic sanitized schema",
+                boundReadOnly = true,
             )
+        val manual = mutableStateOf(loaded)
         compose.setContent {
             BridgeTheme(appearance) {
                 BridgeHome(
                     manual.value,
                     sync.value,
-                    ScreenActions({}, {}, { calls.add("preview") }, { calls.add("apply") }, {}, {}),
+                    ScreenActions(
+                        {},
+                        {},
+                        {
+                            calls.add("preview")
+                            manual.value =
+                                if (sync.value.enabled) loaded else loaded.copy(connected = true, boundReadOnly = false)
+                        },
+                        { calls.add("apply") },
+                        {},
+                        {},
+                    ),
                     SyncActions({}, {}, { calls.add("now") }, {}),
                     ui,
                 )
@@ -95,9 +107,13 @@ class R12NativeViewportTest {
             linkedMapOf<String, () -> Unit>(
                 "dashboard" to { dashboard(appearance) },
                 "sleep" to {
-                    compose.runOnIdle { sync.value = sync.value.copy(busy = true) }
+                    compose.runOnIdle {
+                        sync.value = sync.value.copy(busy = true)
+                        manual.value = ScreenState(permissions = true)
+                    }
                     sleep(appearance)
                 },
+                "sleep-source" to { sleepSource(appearance) },
                 "sleep-details" to { sleepDetails(appearance) },
                 "history" to { history(appearance) },
                 "sources" to { sources(appearance) },
@@ -144,13 +160,22 @@ class R12NativeViewportTest {
     private fun sleep(appearance: BridgeAppearance) {
         tab(BridgeTab.DASHBOARD)
         tag("sync-manual").assertIsEnabled().performClick()
+        tag("preview-sleep").assertIsEnabled().performClick()
         capture(appearance, "sleep")
         full(tag("preview-sleep"))
         full(tag("sleep-details"))
         full(compose.onNodeWithText("Session ratio: 80% · estimate"))
         full(compose.onNodeWithText("Automatic account · read-only preview"))
         tag("apply-sleep").assertDoesNotExist()
-        tag("preview-sleep").performClick()
+    }
+
+    private fun sleepSource(appearance: BridgeAppearance) {
+        tab(BridgeTab.DASHBOARD)
+        tab(BridgeTab.SLEEP)
+        tag("sleep-details").performScrollTo().performClick()
+        compose.onNodeWithText("Google stage summary").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("LIGHT · 20m · 1 intervals").performScrollTo().assertIsDisplayed()
+        capture(appearance, "sleep-source")
     }
 
     private fun sleepDetails(appearance: BridgeAppearance) {
@@ -212,6 +237,22 @@ class R12NativeViewportTest {
                 Stage(middle, end, StageType.AWAKE),
             ),
             overlayInfo = OverlayInfo(1, 0, 60, 60, 15, shortAwakeningMinutes = 15),
+            sourceInfo =
+                SourceSleepInfo(
+                    "STAGES",
+                    "SUCCEEDED",
+                    true,
+                    true,
+                    false,
+                    false,
+                    null,
+                    null,
+                    SourceSleepSummary(60, 15, 75, 0, 0, listOf(SourceStageSummary("LIGHT", 20, 1))),
+                    emptyList(),
+                    emptyList(),
+                    recordingMethod = "PASSIVELY_MEASURED",
+                    formFactor = "FITNESS_BAND",
+                ),
         )
     }
 

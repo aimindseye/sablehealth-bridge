@@ -162,11 +162,8 @@ internal class BridgeController(
     fun applyPreview() {
         val candidate = screen.preview?.takeIf { it.decision.canWrite }
         val access = token
-        val unavailable = candidate == null || access == null
-        if (screen.busy || screen.boundReadOnly || unavailable) return
-        // Re-establish non-null types after the combined guard.
-        requireNotNull(candidate)
-        requireNotNull(access)
+        if (screen.busy || screen.boundReadOnly) return
+        if (candidate == null || access == null) return
         operations.execute("Rechecking both sources…") {
             val batch = services.batch(access)
             val fresh = batch.sessions.singleOrNull { it.key == candidate.session.key }
