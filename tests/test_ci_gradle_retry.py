@@ -69,7 +69,8 @@ class RetryTests(unittest.TestCase):
         ))
         self.assertEqual(gate.COMMAND[6:], (
             ':core:test', ':core:jacocoTestReport', ':app:createDebugUnitTestCoverageReport',
-            ':app:assembleDebug', ':app:assembleRelease', ':app:lintDebug', ':app:lintRelease',
+            ':app:assembleDebug', ':app:assembleDebugAndroidTest', ':app:assembleRelease',
+            ':app:lintDebug', ':app:lintRelease',
             'detekt', 'ktlintCheck',
         ))
 

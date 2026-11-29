@@ -1,0 +1,144 @@
+package io.github.aimindseye.sablehealthbridge
+
+import android.content.Context
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import io.github.aimindseye.sablehealthbridge.core.Action
+import io.github.aimindseye.sablehealthbridge.core.Decision
+import io.github.aimindseye.sablehealthbridge.core.StageType
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w411dp-h411dp")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class R12PresentationTest {
+    @get:Rule
+    val compose = createAndroidComposeRule<ComponentActivity>()
+    private val manual = mutableStateOf(ScreenState(connected = true, permissions = true))
+    private val auto = mutableStateOf(SyncUiState(enabled = true))
+    private val calls = mutableListOf<String>()
+
+    private fun mount(existing: Boolean = true): BridgeUiPreferences {
+        val store = compose.activity.getSharedPreferences("r12-test", Context.MODE_PRIVATE)
+        store.edit().clear().commit()
+        val ui = BridgeUiPreferences(store, existing)
+        compose.setContent {
+            BridgeTheme(ui.appearance) {
+                BridgeHome(
+                    manual.value,
+                    auto.value,
+                    ScreenActions(
+                        { calls.add("authorize") },
+                        { calls.add("permission") },
+                        { calls.add("preview") },
+                        { calls.add("apply") },
+                        { calls.add("forget") },
+                        { calls.add("about") },
+                    ),
+                    SyncActions({ calls.add("enable") }, { calls.add("disable") }, { calls.add("now") }, {}),
+                    ui,
+                )
+            }
+        }
+        return ui
+    }
+
+    @Test
+    fun previewAccessibleDuringEnabledBusyAndDisabledAutoSyncWithoutWrites() {
+        mount()
+        val states = listOf(SyncUiState(enabled = true), SyncUiState(enabled = true, busy = true), SyncUiState())
+        states.forEach { state ->
+            compose.runOnIdle { auto.value = state }
+            compose.onNodeWithTag("r12-tab-DASHBOARD").performClick()
+            compose
+                .onNodeWithTag("sync-manual")
+                .assertIsDisplayed()
+                .assertIsEnabled()
+                .performClick()
+            compose.onNodeWithTag("preview-sleep").assertIsEnabled().performClick()
+            compose.onNodeWithTag("apply-sleep").assertDoesNotExist()
+        }
+        compose.runOnIdle { check(calls == List(3) { "preview" }) }
+        compose.runOnIdle {
+            manual.value = manual.value.copy(preview = Preview(testSleep(), Decision(Action.ALREADY_IMPORTED)))
+        }
+        compose.onNodeWithText("Already imported · no change").assertIsDisplayed()
+        compose.onNodeWithTag("apply-sleep").assertDoesNotExist()
+        compose.onNodeWithTag("preview-sleep").performClick()
+        compose.runOnIdle { check(calls.last() == "preview" && "apply" !in calls) }
+    }
+
+    @Test
+    fun wizardNeverEnablesSyncAndCanBeReopened() {
+        mount(existing = false)
+        compose.onNodeWithText("Setup · 1/3").assertIsDisplayed()
+        compose.onNodeWithText("Next").performClick()
+        compose.onNodeWithTag("google-connect").assertIsDisplayed()
+        compose.onNodeWithText("Back").performClick()
+        compose.onNodeWithText("Next").performClick()
+        compose.onNodeWithText("Next").performClick()
+        compose.onNodeWithText("Finish").performClick()
+        compose.onNodeWithTag("sync-manual").assertIsDisplayed()
+        compose.onNodeWithTag("r12-tab-SETTINGS").performClick()
+        compose.onNodeWithTag("r12-setup").performScrollTo().performClick()
+        compose.onNodeWithText("Setup later").performClick()
+        compose.runOnIdle {
+            check(calls.isEmpty())
+            val restored = BridgeUiPreferences(compose.activity.getSharedPreferences("r12-test", Context.MODE_PRIVATE))
+            check(!restored.setupPending)
+            compose.activity.onBackPressedDispatcher.onBackPressed()
+        }
+        compose.onNodeWithTag("sync-manual").assertIsDisplayed()
+    }
+
+    @Test
+    fun appearanceAndDevicePersistAndSettingsRespectAutoSyncBusy() {
+        val ui = mount()
+        compose.onNodeWithTag("r12-tab-SETTINGS").performClick()
+        compose.onNodeWithTag("appearance-LIGHT").performScrollTo().performClick()
+        compose.onNodeWithTag("appearance-DARK").performScrollTo().performClick()
+        compose.onNodeWithTag("device-TITAN_2").performScrollTo().performClick()
+        compose.onNodeWithTag("device-P26").performScrollTo().performClick()
+        compose.onNodeWithTag("device-Q25").performScrollTo().performClick()
+        compose.runOnIdle {
+            val prefs = compose.activity.getSharedPreferences("r12-test", Context.MODE_PRIVATE)
+            val restored = BridgeUiPreferences(prefs)
+            check(restored.device == BridgeDevice.Q25 && restored.appearance == BridgeAppearance.DARK)
+            check(ui.device == restored.device)
+            auto.value = auto.value.copy(busy = true)
+        }
+        compose.onNodeWithTag("sync-toggle").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithTag("r12-tab-HISTORY").performClick()
+        compose.onNodeWithText("No automatic sync runs yet").assertIsDisplayed()
+        compose.onNodeWithTag("r12-tab-SOURCES").performClick()
+        compose.onNodeWithText("Preview sleep to obtain a sanitized API report.").assertIsDisplayed()
+        compose.runOnIdle { check(calls.isEmpty()) }
+    }
+
+    @Test
+    fun sessionRatioDoesNotInventMissingCoverage() {
+        val sleep = testSleep()
+        val complete = sleep.copy(stages = listOf(sleep.stages.first().copy(start = sleep.start, end = sleep.end)))
+        check(sessionRatioLabel(complete).contains("estimate"))
+        check(sessionRatioLabel(sleep.copy(stages = emptyList())).contains("not available"))
+        val unknown = complete.copy(stages = complete.stages.map { it.copy(type = StageType.UNKNOWN) })
+        check(sessionRatioLabel(unknown).contains("not available"))
+        val gap = complete.copy(stages = complete.stages.map { it.copy(start = sleep.start.plusSeconds(1)) })
+        check(sessionRatioLabel(gap).contains("not available"))
+        val awake = complete.copy(stages = complete.stages.map { it.copy(type = StageType.AWAKE) })
+        check(sessionRatioLabel(awake).contains("0%"))
+    }
+}

@@ -1,5 +1,6 @@
 package io.github.aimindseye.sablehealthbridge
 
+import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
@@ -27,23 +28,29 @@ class SyncScreenTest {
 
     @Test
     fun explicitConsentAndDisabledStateAndManualRecovery() {
+        val prefs = compose.activity.getSharedPreferences("r12-sync-test", Context.MODE_PRIVATE)
+        val ui = BridgeUiPreferences(prefs, existingInstall = true)
         compose.setContent {
-            BridgeTheme {
-                SyncScreen(
+            BridgeTheme(ui.appearance) {
+                BridgeHome(
+                    ScreenState(),
                     state.value,
+                    ScreenActions({}, {}, {}, {}, {}, { calls.add("about") }),
                     SyncActions(
                         { calls.add("enable") },
                         { calls.add("disable") },
                         { calls.add("now") },
                         { calls.add(it.toString()) },
-                        { calls.add("manual") },
-                        { calls.add("about") },
                     ),
+                    ui,
                 )
             }
         }
         compose.onNodeWithTag("sync-now").assertIsNotEnabled()
-        compose.onNodeWithText("15 min").performClick()
+        compose.onNodeWithTag("sync-manual").performClick()
+        compose.onNodeWithTag("preview-sleep").assertIsNotEnabled()
+        compose.onNodeWithTag("r12-tab-SETTINGS").performClick()
+        compose.onNodeWithText("15 min").performScrollTo().performClick()
         compose.onNodeWithTag("sync-toggle").performClick()
         compose.onNodeWithText("Cancel").performClick()
         compose.runOnIdle { check(calls == listOf("15")) }
@@ -53,15 +60,17 @@ class SyncScreenTest {
             val report = SyncReport(SyncStatus.COMPLETE, 2, 1, 0, 123)
             state.value = SyncUiState(true, 15, report, history = listOf(report))
         }
+        compose.onNodeWithTag("r12-tab-DASHBOARD").performClick()
         compose.onNodeWithText("Automatic sync on").assertIsDisplayed()
         compose.onNodeWithTag("sync-now").performClick()
-        compose.onNodeWithTag("sync-toggle").performClick()
         compose.onNodeWithTag("sync-manual").performClick()
-        compose.onNodeWithText("About").performClick()
-        compose.onNodeWithText("Sync history").performScrollTo().performClick()
-        compose.onNodeWithText("Last run complete · 2 imported · 0 held").assertExists()
-        compose.onNodeWithText("Hide history").performScrollTo().performClick()
-        compose.runOnIdle { check(calls == listOf("15", "enable", "now", "disable", "manual", "about")) }
+        compose.onNodeWithTag("preview-sleep").assertIsNotEnabled()
+        compose.onNodeWithTag("r12-tab-HISTORY").performClick()
+        compose.onNodeWithText("Last run complete · 2 imported · 0 held").assertIsDisplayed()
+        compose.onNodeWithTag("r12-tab-SETTINGS").performClick()
+        compose.onNodeWithTag("sync-toggle").performScrollTo().performClick()
+        compose.onNodeWithText("Privacy & about").performScrollTo().performClick()
+        compose.runOnIdle { check(calls == listOf("15", "enable", "now", "disable", "about")) }
     }
 
     @Test

@@ -6,11 +6,17 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -21,6 +27,8 @@ import io.github.aimindseye.sablehealthbridge.core.OverlayInfo
 import io.github.aimindseye.sablehealthbridge.core.SleepSession
 import io.github.aimindseye.sablehealthbridge.core.SourceSleepInfo
 import io.github.aimindseye.sablehealthbridge.core.StageType
+import io.github.aimindseye.sablehealthbridge.core.validSession
+import java.text.NumberFormat
 import java.time.Duration
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -52,7 +60,7 @@ internal fun SleepCard(preview: Preview) {
     val sleep = preview.session
     val format = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT).withZone(ZoneId.systemDefault())
     Card(Modifier.fillMaxWidth().testTag("sleep-preview")) {
-        Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.padding(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(sessionLabel(sleep), style = MaterialTheme.typography.labelSmall)
             val hours = sleep.asleepMinutes() / MINUTES_PER_HOUR
             val minutes = sleep.asleepMinutes() % MINUTES_PER_HOUR
@@ -68,23 +76,65 @@ internal fun SleepCard(preview: Preview) {
                 style = MaterialTheme.typography.bodySmall,
             )
             StageBar(sleep)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                listOf(StageType.AWAKE, StageType.LIGHT, StageType.DEEP, StageType.REM).forEach { stage ->
-                    Column {
-                        Text(
-                            stage.name.lowercase().replaceFirstChar { it.uppercaseChar() },
-                            style = MaterialTheme.typography.labelSmall,
-                        )
-                        Text("${sleep.minutes(stage)}m", style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-            }
-            SourceDetails(sleep)
-            sleep.overlayInfo?.let { OverlayDetails(sleep, it) }
+            SleepStageRows(sleep)
+            Text(
+                sessionRatioLabel(sleep),
+                style = MaterialTheme.typography.labelSmall,
+            )
+            SleepDetailsDisclosure(sleep)
             Text(actionLabel(preview.decision.action), style = MaterialTheme.typography.bodySmall)
         }
     }
 }
+
+@Composable
+internal fun SleepStageRows(sleep: SleepSession) {
+    listOf(StageType.AWAKE, StageType.LIGHT, StageType.DEEP, StageType.REM).chunked(2).forEach { stages ->
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            stages.forEach { stage ->
+                Text(
+                    "${stage.name.lowercase().replaceFirstChar { it.uppercaseChar() }} · ${sleep.minutes(stage)}m",
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SleepDetailsDisclosure(sleep: SleepSession) {
+    var expanded by remember(sleep.key) { mutableStateOf(false) }
+    TextButton(
+        onClick = { expanded = !expanded },
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("sleep-details"),
+    ) { Text(if (expanded) "Hide source details" else "Source summary & overlays") }
+    if (expanded) {
+        SourceDetails(sleep)
+        sleep.overlayInfo?.let { OverlayDetails(sleep, it) }
+    }
+}
+
+internal fun sessionRatioLabel(sleep: SleepSession): String {
+    val stages = sleep.stages
+    val valid = validSession(sleep, sleep.end)
+    val complete = stages.firstOrNull()?.start == sleep.start && stages.lastOrNull()?.end == sleep.end
+    val contiguous = stages.zipWithNext().all { (a, b) -> a.end == b.start }
+    val classified = stages.none { it.type == StageType.UNKNOWN }
+    val fullCoverage = complete && contiguous
+    if (!valid || !fullCoverage || !classified) {
+        return "Session ratio: not available · incomplete stages"
+    }
+    val asleep =
+        stages
+            .filter { it.type in ratioAsleepTypes }
+            .sumOf { Duration.between(it.start, it.end).toNanos() }
+    val total = Duration.between(sleep.start, sleep.end).toNanos()
+    val formatter = NumberFormat.getPercentInstance().apply { maximumFractionDigits = 1 }
+    return "Session ratio: ${formatter.format(asleep.toDouble() / total)} · estimate"
+}
+
+private val ratioAsleepTypes = setOf(StageType.LIGHT, StageType.DEEP, StageType.REM, StageType.ASLEEP)
 
 private fun sessionLabel(sleep: SleepSession): String {
     val source = sleep.sourceInfo

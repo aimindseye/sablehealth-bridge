@@ -1,5 +1,6 @@
 package io.github.aimindseye.sablehealthbridge
 
+import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -21,29 +22,61 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 import io.github.aimindseye.sablehealthbridge.core.Action
 
-private const val DARK_PRIMARY_ARGB = 0xFF8BCBF2
-private const val LIGHT_PRIMARY_ARGB = 0xFF17658E
+private const val DARK_PRIMARY_ARGB = 0xFF2E9BD6
+private const val LIGHT_PRIMARY_ARGB = 0xFF1A6FA0
+private const val DARK_BACKGROUND_ARGB = 0xFF111922
+private const val DARK_SURFACE_ARGB = 0xFF202E3A
+private const val LIGHT_BACKGROUND_ARGB = 0xFFF5F7F9
 private val darkPrimary = Color(DARK_PRIMARY_ARGB)
 private val lightPrimary = Color(LIGHT_PRIMARY_ARGB)
 
 @Composable
-internal fun BridgeTheme(content: @Composable () -> Unit) {
-    val scheme =
-        if (isSystemInDarkTheme()) {
-            darkColorScheme(primary = darkPrimary)
-        } else {
-            lightColorScheme(primary = lightPrimary)
+internal fun BridgeTheme(
+    appearance: BridgeAppearance = BridgeAppearance.SYSTEM,
+    content: @Composable () -> Unit,
+) {
+    val dark =
+        when (appearance) {
+            BridgeAppearance.SYSTEM -> isSystemInDarkTheme()
+            BridgeAppearance.DARK -> true
+            BridgeAppearance.LIGHT -> false
         }
+    val scheme =
+        if (dark) {
+            darkColorScheme(
+                primary = darkPrimary,
+                background = Color(DARK_BACKGROUND_ARGB),
+                surface = Color(DARK_SURFACE_ARGB),
+            )
+        } else {
+            lightColorScheme(
+                primary = lightPrimary,
+                background = Color(LIGHT_BACKGROUND_ARGB),
+                surface = Color.White,
+            )
+        }
+    val view = LocalView.current
+    SideEffect {
+        val window = (view.context as? Activity)?.window
+        if (window != null) {
+            val controller = WindowCompat.getInsetsController(window, view)
+            controller.isAppearanceLightStatusBars = !dark
+            controller.isAppearanceLightNavigationBars = !dark
+        }
+    }
     MaterialTheme(colorScheme = scheme, content = content)
 }
 
@@ -56,7 +89,6 @@ internal data class ScreenActions(
     val about: () -> Unit,
     val previous: () -> Unit = {},
     val next: () -> Unit = {},
-    val sync: (() -> Unit)? = null,
 )
 
 @Composable
@@ -64,55 +96,52 @@ internal fun BridgeScreen(
     state: ScreenState,
     actions: ScreenActions,
 ) {
-    Surface(Modifier.fillMaxSize()) {
-        Column(Modifier.safeDrawingPadding().padding(horizontal = 8.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Column(Modifier.weight(1f).padding(top = 8.dp)) {
-                    Text("Sable Health Bridge", style = MaterialTheme.typography.titleMedium)
-                    Text("Sleep only · SB-R1", style = MaterialTheme.typography.labelSmall)
-                }
-                actions.sync?.let { back -> TextButton(onClick = back) { Text("Sync") } }
-                TextButton(onClick = actions.about, modifier = Modifier.heightIn(min = 48.dp)) { Text("About") }
-            }
-            Column(
-                Modifier.weight(1f).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        PreviewActions(state, actions)
+        Column(
+            Modifier.weight(1f).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            if (!state.connected || !state.permissions) {
                 ConnectionCard(state, actions.authorize, actions.permission, actions.forget)
+            }
+            if (state.preview == null || state.busy) {
                 Text(
                     state.message,
-                    modifier = Modifier.padding(4.dp).testTag("bridge-status"),
+                    modifier = Modifier.testTag("bridge-status"),
                     style = MaterialTheme.typography.bodySmall,
                 )
-                SessionControls(state, actions)
-                state.preview?.let { SleepCard(it) }
-                SchemaDiagnostics(state.diagnostics)
             }
-            val item = state.preview
-            if (item?.decision?.canWrite == true) {
-                Button(
-                    onClick = actions.apply,
-                    enabled = !state.busy,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("apply-sleep"),
-                ) { Text(actionLabel(item.decision.action)) }
-                TextButton(onClick = actions.preview, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) {
-                    Text("Check again")
-                }
-            } else {
-                Button(
-                    onClick = actions.preview,
-                    enabled = state.connected && !state.busy,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("preview-sleep"),
-                ) {
-                    Text("Preview recent sleep")
-                }
-            }
+            SessionControls(state, actions)
+            state.preview?.let { SleepCard(it) }
         }
     }
 }
 
 @Composable
-private fun ConnectionCard(
+private fun PreviewActions(
+    state: ScreenState,
+    actions: ScreenActions,
+) {
+    val decision = state.preview?.decision
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Button(
+            onClick = actions.preview,
+            enabled = state.connected && !state.busy,
+            modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("preview-sleep"),
+        ) { Text(if (state.preview == null) "Preview recent sleep" else "Check again") }
+        if (decision?.canWrite == true) {
+            Button(
+                onClick = actions.apply,
+                enabled = !state.busy,
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("apply-sleep"),
+            ) { Text(actionLabel(decision.action)) }
+        }
+    }
+}
+
+@Composable
+internal fun ConnectionCard(
     state: ScreenState,
     authorize: () -> Unit,
     permission: () -> Unit,
@@ -161,9 +190,17 @@ private fun SessionControls(
 ) {
     if (state.sessionCount > 1) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            TextButton(onClick = actions.previous, enabled = !state.busy) { Text("Previous") }
+            TextButton(
+                onClick = actions.previous,
+                enabled = !state.busy,
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) { Text("Previous") }
             Text("${state.sessionIndex + 1} / ${state.sessionCount}", modifier = Modifier.padding(top = 12.dp))
-            TextButton(onClick = actions.next, enabled = !state.busy) { Text("Next") }
+            TextButton(
+                onClick = actions.next,
+                enabled = !state.busy,
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) { Text("Next") }
         }
     }
     if (state.heldCount > 0) {
@@ -172,10 +209,13 @@ private fun SessionControls(
 }
 
 @Composable
-private fun SchemaDiagnostics(report: String) {
+internal fun SchemaDiagnostics(report: String) {
     var expanded by remember { mutableStateOf(false) }
     if (report.isNotBlank()) {
-        TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "Hide diagnostics" else "API diagnostics") }
+        TextButton(
+            onClick = { expanded = !expanded },
+            modifier = Modifier.heightIn(min = 48.dp),
+        ) { Text(if (expanded) "Hide diagnostics" else "API diagnostics") }
         if (expanded) {
             Text("Select and copy this sanitized schema report.", style = MaterialTheme.typography.labelSmall)
             SelectionContainer { Text(report, style = MaterialTheme.typography.bodySmall) }
@@ -202,7 +242,7 @@ internal fun PrivacyScreen(back: () -> Unit) {
         ) {
             Text("Privacy & about", style = MaterialTheme.typography.titleLarge)
             Text(
-                "SB-R1 · ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) · " +
+                "SB-R12 · ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) · " +
                     BuildConfig.SOURCE_REVISION,
             )
             Text(

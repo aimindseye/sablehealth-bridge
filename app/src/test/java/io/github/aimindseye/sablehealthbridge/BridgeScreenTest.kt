@@ -1,5 +1,6 @@
 package io.github.aimindseye.sablehealthbridge
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.activity.ComponentActivity
@@ -10,6 +11,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import io.github.aimindseye.sablehealthbridge.core.Action
 import io.github.aimindseye.sablehealthbridge.core.Decision
 import io.github.aimindseye.sablehealthbridge.core.OverlayInfo
@@ -32,10 +34,13 @@ class BridgeScreenTest {
     private val actions = mutableListOf<String>()
 
     private fun mount() {
+        val store = compose.activity.getSharedPreferences("r12-manual-test", Context.MODE_PRIVATE)
+        val ui = BridgeUiPreferences(store, existingInstall = true)
         compose.setContent {
             BridgeTheme {
-                BridgeScreen(
+                BridgeHome(
                     screen.value,
+                    SyncUiState(),
                     ScreenActions(
                         { actions.add("authorize") },
                         { actions.add("permission") },
@@ -46,9 +51,12 @@ class BridgeScreenTest {
                         { actions.add("previous") },
                         { actions.add("next") },
                     ),
+                    SyncActions({}, {}, {}, {}),
+                    ui,
                 )
             }
         }
+        compose.onNodeWithTag("r12-tab-SLEEP").performClick()
     }
 
     @Test
@@ -75,8 +83,9 @@ class BridgeScreenTest {
         compose.onNodeWithTag("apply-sleep").performClick()
         compose.onNodeWithText("Check again").performClick()
         compose.runOnIdle { screen.value = screen.value.copy(preview = null) }
+        compose.onNodeWithTag("r12-tab-SOURCES").performClick()
         compose.onNodeWithTag("google-connect").performClick()
-        compose.onNodeWithText("About").performClick()
+        compose.onNodeWithText("Privacy & about").performScrollTo().performClick()
         compose.runOnIdle {
             check(actions == listOf("authorize", "permission", "preview", "apply", "preview", "forget", "about"))
         }
@@ -110,6 +119,7 @@ class BridgeScreenTest {
         compose.runOnIdle {
             screen.value = ScreenState(connected = true, preview = Preview(session, Decision(Action.INSERT)))
         }
+        compose.onNodeWithTag("sleep-details").performScrollTo().performClick()
         val warning = "Review: 1 awakening type(s) inferred from Google collection"
         compose.onNodeWithText(warning).assertExists()
         compose.onNodeWithText("Google summary: 47m asleep · —m awake").assertExists()
@@ -133,11 +143,12 @@ class BridgeScreenTest {
         compose.runOnIdle {
             screen.value = ScreenState(connected = true, sessionCount = 2, heldCount = 1, diagnostics = report)
         }
-        compose.onNodeWithText("Previous").performClick()
-        compose.onNodeWithText("Next").performClick()
-        compose.onNodeWithText("API diagnostics").performClick()
+        compose.onNodeWithText("Previous").performScrollTo().performClick()
+        compose.onNodeWithText("Next").performScrollTo().performClick()
+        compose.onNodeWithTag("r12-tab-SOURCES").performClick()
+        compose.onNodeWithText("API diagnostics").performScrollTo().performClick()
         compose.onNodeWithText(report).assertExists()
-        compose.onNodeWithText("Hide diagnostics").performClick()
+        compose.onNodeWithText("Hide diagnostics").performScrollTo().performClick()
         compose.onNodeWithText(report).assertDoesNotExist()
         compose.runOnIdle { check(actions == listOf("previous", "next")) }
     }

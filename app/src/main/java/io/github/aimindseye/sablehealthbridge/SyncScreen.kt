@@ -3,17 +3,11 @@ package io.github.aimindseye.sablehealthbridge
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -33,39 +27,18 @@ internal fun SyncScreen(
     actions: SyncActions,
 ) {
     var confirm by remember { mutableStateOf(false) }
-    Surface(Modifier.fillMaxSize()) {
-        Column(
-            Modifier.safeDrawingPadding().padding(horizontal = 8.dp).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Sable Health Bridge", style = MaterialTheme.typography.titleMedium)
-                TextButton(onClick = actions.about) { Text("About") }
-            }
-            Text(
-                if (state.enabled) "Automatic sync on" else "Automatic sync off",
-                style = MaterialTheme.typography.titleSmall,
-            )
-            Text(syncStatusLabel(state.notice ?: state.report.status), Modifier.testTag("sync-status"))
-            SyncCounts(state.report)
-            SyncInterval(state, actions.interval)
-            Button(
-                onClick = { if (state.enabled) actions.disable() else confirm = true },
-                enabled = !state.busy,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("sync-toggle"),
-            ) { Text(if (state.enabled) "Stop sync" else "Enable sync") }
-            TextButton(
-                onClick = actions.now,
-                enabled = state.enabled && !state.busy,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("sync-now"),
-            ) { Text("Sync now") }
-            TextButton(
-                onClick = actions.manual,
-                enabled = !state.busy,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("sync-manual"),
-            ) { Text("Manual preview / import") }
-            SyncHistoryPanel(state.history)
-        }
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            if (state.enabled) "Automatic sync on" else "Automatic sync off",
+            style = MaterialTheme.typography.titleMedium,
+        )
+        Text(syncStatusLabel(state.notice ?: state.report.status), Modifier.testTag("sync-settings-status"))
+        SyncInterval(state, actions.interval)
+        Button(
+            onClick = { if (state.enabled) actions.disable() else confirm = true },
+            enabled = !state.busy,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("sync-toggle"),
+        ) { Text(if (state.enabled) "Stop sync" else "Enable sync") }
     }
     if (confirm) {
         SyncConsentDialog(
@@ -79,7 +52,7 @@ internal fun SyncScreen(
 }
 
 @Composable
-private fun SyncCounts(report: SyncReport) {
+internal fun SyncCounts(report: SyncReport) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
         Text("Imported\n${report.imported}", style = MaterialTheme.typography.bodyMedium)
         Text("Verified\n${report.verified}", style = MaterialTheme.typography.bodyMedium)
@@ -92,18 +65,17 @@ private fun syncRunTime(report: SyncReport): String =
     if (report.finishedAt > 0) DateFormat.getDateTimeInstance().format(Date(report.finishedAt)) else "Not yet"
 
 @Composable
-private fun SyncHistoryPanel(history: List<SyncReport>) {
-    var expanded by remember { mutableStateOf(false) }
-    if (history.isNotEmpty()) {
-        TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "Hide history" else "Sync history") }
-        if (expanded) {
-            history.forEach { report ->
-                Text(syncRunTime(report), style = MaterialTheme.typography.labelMedium)
-                Text(
-                    "${syncStatusLabel(report.status)} · ${report.imported} imported · ${report.held} held",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
+internal fun SyncHistoryPanel(history: List<SyncReport>) {
+    if (history.isEmpty()) {
+        Text("No automatic sync runs yet")
+    } else {
+        history.forEach { report ->
+            Text(syncRunTime(report), style = MaterialTheme.typography.labelMedium)
+            Text(
+                "${syncStatusLabel(report.status)} · ${report.imported} imported · ${report.held} held",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            Text("${report.verified} verified", style = MaterialTheme.typography.labelSmall)
         }
     }
 }
