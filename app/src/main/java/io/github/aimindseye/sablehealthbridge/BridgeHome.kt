@@ -38,6 +38,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
+private const val EXPANDED_PAGE_PADDING_DP = 12
+private const val EXPANDED_ROW_SPACING_DP = 8
+
 internal enum class BridgeTab(
     val label: String,
     val icon: Int,
@@ -57,6 +60,8 @@ internal fun BridgeHome(
     automatic: SyncActions,
     ui: BridgeUiPreferences,
 ) {
+    val expanded = d1ExpandedSquare()
+    val padding = if (expanded) EXPANDED_PAGE_PADDING_DP.dp else 8.dp
     var tab by rememberSaveable { mutableStateOf(BridgeTab.DASHBOARD) }
     var setup by rememberSaveable { mutableStateOf(ui.setupPending) }
     val finishSetup = {
@@ -70,7 +75,7 @@ internal fun BridgeHome(
         Column(Modifier.safeDrawingPadding()) {
             BridgeHeader(sync, ui.device)
             HorizontalDivider()
-            Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp)) {
+            Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = padding, vertical = 2.dp)) {
                 key(tab, setup) {
                     if (setup) {
                         BridgeSetup(manual, actions, finishSetup)
@@ -113,7 +118,7 @@ private fun BridgeTabContent(
     } else {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(if (d1ExpandedSquare()) EXPANDED_ROW_SPACING_DP.dp else 4.dp),
         ) {
             when (tab) {
                 BridgeTab.DASHBOARD -> BridgeDashboard(model, { navigate(BridgeTab.SLEEP) })
@@ -134,11 +139,12 @@ private fun BridgeHeader(
     sync: SyncUiState,
     device: BridgeDevice,
 ) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp)) {
+    val expanded = d1ExpandedSquare()
+    Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = if (expanded) 4.dp else 2.dp)) {
         Text(
             "Sable Health Bridge",
             style =
-                if (device == BridgeDevice.TITAN_2 || device == BridgeDevice.P26) {
+                if (expanded || device == BridgeDevice.TITAN_2 || device == BridgeDevice.P26) {
                     MaterialTheme.typography.titleLarge
                 } else {
                     MaterialTheme.typography.titleMedium
@@ -173,6 +179,7 @@ private fun BridgeTabButton(
     modifier: Modifier,
     choose: () -> Unit,
 ) {
+    val expanded = d1ExpandedSquare()
     var focused by remember { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
     Column(
@@ -191,7 +198,7 @@ private fun BridgeTabButton(
         Text(
             tab.label,
             style =
-                if (device == BridgeDevice.TITAN_2 || device == BridgeDevice.P26) {
+                if (expanded || device == BridgeDevice.TITAN_2 || device == BridgeDevice.P26) {
                     MaterialTheme.typography.labelMedium
                 } else {
                     MaterialTheme.typography.labelSmall

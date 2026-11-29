@@ -162,6 +162,32 @@ class R12PresentationTest {
     }
 
     @Test
+    @Config(qualifiers = "w574dp-h576dp")
+    fun expandedSquareShowsLargerPreviewAndPreservesReadOnlyPolicy() {
+        mount()
+        compose.runOnIdle {
+            manual.value =
+                ScreenState(
+                    permissions = true,
+                    preview = Preview(testSleep(), Decision(Action.INSERT)),
+                    boundReadOnly = true,
+                )
+        }
+        compose.onNodeWithTag("r13-dashboard-sleep").assertIsDisplayed()
+        compose.onNodeWithTag("sync-manual").performClick()
+        compose.onNodeWithText("Automatic account · read-only preview").assertIsDisplayed()
+        val bar = compose.onNodeWithTag("d1-stage-bar").fetchSemanticsNode().boundsInRoot
+        check(bar.height >= 24f * compose.activity.resources.displayMetrics.density - 1f)
+        compose.onNodeWithTag("apply-sleep").assertDoesNotExist()
+        compose.onNodeWithTag("sleep-details").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("r12-tab-HISTORY").performClick()
+        compose.onNodeWithText("No automatic sync runs yet").assertIsDisplayed()
+        compose.onNodeWithTag("r12-tab-SETTINGS").performClick()
+        compose.onNodeWithTag("sync-toggle").assertIsDisplayed()
+        compose.runOnIdle { check(calls.isEmpty()) }
+    }
+
+    @Test
     fun sessionRatioDoesNotInventMissingCoverage() {
         val sleep = testSleep()
         val complete = sleep.copy(stages = listOf(sleep.stages.first().copy(start = sleep.start, end = sleep.end)))

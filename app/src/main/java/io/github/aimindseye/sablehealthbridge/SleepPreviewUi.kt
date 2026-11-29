@@ -54,6 +54,8 @@ private val stagePalette =
         Color(AWAKE_ARGB),
     )
 private const val MINUTES_PER_HOUR = 60
+private const val EXPANDED_SLEEP_PADDING_DP = 12
+private const val EXPANDED_STAGE_BAR_DP = 24
 private val uncertainSourceTypes = setOf("RESTLESS", "OTHER", "MISSING", "SLEEP_STAGE_TYPE_UNSPECIFIED")
 
 @Composable
@@ -62,9 +64,10 @@ internal fun SleepCard(
     readOnly: Boolean = false,
 ) {
     val sleep = preview.session
+    val padding = if (d1ExpandedSquare()) EXPANDED_SLEEP_PADDING_DP.dp else 6.dp
     val format = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT).withZone(ZoneId.systemDefault())
     Card(Modifier.fillMaxWidth().testTag("sleep-preview")) {
-        Column(Modifier.padding(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(Modifier.padding(padding), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(sessionLabel(sleep), style = MaterialTheme.typography.labelSmall)
             val hours = sleep.asleepMinutes() / MINUTES_PER_HOUR
             val minutes = sleep.asleepMinutes() % MINUTES_PER_HOUR
@@ -93,13 +96,14 @@ internal fun SleepCard(
 
 @Composable
 internal fun SleepStageRows(sleep: SleepSession) {
+    val style = if (d1ExpandedSquare()) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall
     listOf(StageType.AWAKE, StageType.LIGHT, StageType.DEEP, StageType.REM).chunked(2).forEach { stages ->
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             stages.forEach { stage ->
                 Text(
                     "${stage.name.lowercase().replaceFirstChar { it.uppercaseChar() }} · ${sleep.minutes(stage)}m",
                     modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = style,
                 )
             }
         }
@@ -243,7 +247,8 @@ private fun OverlayDetails(
 
 @Composable
 private fun StageBar(session: SleepSession) {
-    Canvas(Modifier.fillMaxWidth().height(12.dp)) {
+    val height = if (d1ExpandedSquare()) EXPANDED_STAGE_BAR_DP.dp else 12.dp
+    Canvas(Modifier.fillMaxWidth().height(height).testTag("d1-stage-bar")) {
         val total = Duration.between(session.start, session.end).toNanos().toDouble()
         session.stages.forEach { stage ->
             val start = (Duration.between(session.start, stage.start).toNanos() / total * size.width).toFloat()
