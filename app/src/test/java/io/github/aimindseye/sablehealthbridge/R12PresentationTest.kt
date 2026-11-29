@@ -120,6 +120,7 @@ class R12PresentationTest {
         compose.onNodeWithText("Setup · 1/3").assertIsDisplayed()
         compose.onNodeWithText("Next").performClick()
         compose.onNodeWithTag("google-connect").assertIsDisplayed()
+        compose.onNodeWithText("Review your connections").assertDoesNotExist()
         compose.onNodeWithText("Back").performClick()
         compose.onNodeWithText("Next").performClick()
         compose.onNodeWithText("Next").performClick()
@@ -158,6 +159,48 @@ class R12PresentationTest {
         compose.onNodeWithText("No automatic sync runs yet").assertIsDisplayed()
         compose.onNodeWithTag("r12-tab-SOURCES").performClick()
         compose.onNodeWithText("Preview sleep to obtain a sanitized API report.").assertIsDisplayed()
+        compose.runOnIdle { check(calls.isEmpty()) }
+    }
+
+    @Test
+    @Config(qualifiers = "w574dp-h576dp")
+    fun expandedSquareShowsLargerPreviewAndPreservesReadOnlyPolicy() {
+        mount()
+        compose.runOnIdle {
+            manual.value =
+                ScreenState(
+                    permissions = true,
+                    preview = Preview(testSleep(), Decision(Action.INSERT)),
+                    boundReadOnly = true,
+                )
+        }
+        compose.onNodeWithTag("r13-dashboard-sleep").assertIsDisplayed()
+        compose.onNodeWithTag("sync-manual").performClick()
+        compose.onNodeWithText("Automatic account · read-only preview").assertIsDisplayed()
+        val bar = compose.onNodeWithTag("d1-stage-bar").fetchSemanticsNode().boundsInRoot
+        check(bar.height >= 24f * compose.activity.resources.displayMetrics.density - 1f)
+        compose.onNodeWithTag("apply-sleep").assertDoesNotExist()
+        compose.onNodeWithTag("sleep-details").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("r12-tab-HISTORY").performClick()
+        compose.onNodeWithText("No automatic sync runs yet").assertIsDisplayed()
+        compose.onNodeWithTag("r12-tab-SETTINGS").performClick()
+        compose.onNodeWithTag("sync-toggle").assertIsDisplayed()
+        compose.runOnIdle { check(calls.isEmpty()) }
+    }
+
+    @Test
+    @Config(qualifiers = "w574dp-h576dp")
+    fun expandedSetupExplainsSeparateConsentWithoutChangingIt() {
+        mount(existing = false)
+        compose.onNodeWithText("Next").performClick()
+        compose.onNodeWithText("Review your connections").assertIsDisplayed()
+        compose.onNodeWithTag("google-connect").assertIsDisplayed()
+        compose.onNodeWithTag("health-connect").assertIsDisplayed()
+        compose
+            .onNodeWithText("Preview is read-only. Automatic imports require separate consent in Settings.")
+            .assertIsDisplayed()
+        compose.onNodeWithText("Next or Setup later does not enable synchronization.").assertIsDisplayed()
+        compose.onNodeWithText("Setup later").performClick()
         compose.runOnIdle { check(calls.isEmpty()) }
     }
 

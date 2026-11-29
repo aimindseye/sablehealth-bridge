@@ -6,6 +6,8 @@ import android.graphics.Color
 /** Reject empty or wrong-theme display captures. This is not a pixel golden comparator. */
 internal object R12RenderedFrame {
     private const val SIDE = 720
+    private const val TITAN_WIDTH = 1436
+    private const val TITAN_HEIGHT = 1440
     private const val STEP = 3
     private const val DARK_LIMIT = 110
     private const val LIGHT_LIMIT = 175
@@ -14,7 +16,7 @@ internal object R12RenderedFrame {
         image: Bitmap,
         light: Boolean,
     ): Boolean {
-        if (image.width != SIDE || image.height != SIDE) return false
+        if (!supported(image)) return false
         val upper = sample(image, 60, 300)
         val lower = sample(image, 300, 590)
         val status = sample(image, 5, 35)
@@ -22,7 +24,7 @@ internal object R12RenderedFrame {
     }
 
     fun describe(image: Bitmap): String {
-        if (image.width != SIDE || image.height != SIDE) return "geometry=${image.width}x${image.height}"
+        if (!supported(image)) return "geometry=${image.width}x${image.height}"
         return "upper=${sample(image, 60, 300)} lower=${sample(image, 300, 590)} status=${sample(image, 5, 35)}"
     }
 
@@ -30,13 +32,23 @@ internal object R12RenderedFrame {
         first: Bitmap,
         second: Bitmap,
     ): Boolean {
+        if (!supported(first) || first.width != second.width || first.height != second.height) return false
         for (y in 60 until 590 step STEP) {
             for (x in 12 until SIDE - 12 step STEP) {
-                if (first.getPixel(x, y) != second.getPixel(x, y)) return false
+                if (pixel(first, x, y) != pixel(second, x, y)) return false
             }
         }
         return true
     }
+
+    private fun supported(image: Bitmap): Boolean =
+        (image.width == SIDE && image.height == SIDE) || (image.width == TITAN_WIDTH && image.height == TITAN_HEIGHT)
+
+    private fun pixel(
+        image: Bitmap,
+        x: Int,
+        y: Int,
+    ): Int = image.getPixel(x * image.width / SIDE, y * image.height / SIDE)
 
     private fun sample(
         image: Bitmap,
@@ -47,7 +59,7 @@ internal object R12RenderedFrame {
         var light = 0
         for (y in top until bottom step STEP) {
             for (x in 12 until SIDE - 12 step STEP) {
-                val pixel = image.getPixel(x, y)
+                val pixel = pixel(image, x, y)
                 val value = (Color.red(pixel) * 3 + Color.green(pixel) * 6 + Color.blue(pixel)) / 10
                 if (value < DARK_LIMIT) dark++
                 if (value > LIGHT_LIMIT) light++

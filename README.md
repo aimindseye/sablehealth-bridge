@@ -1,4 +1,6 @@
-# Sable Health Bridge — R13 candidate
+# Sable Health Bridge — D1 candidate
+
+**Current baseline:** R13 merged and owner accepted with live held-record reason NOT_OBSERVED; unattended Q25 synchronization accepted. D1 changes presentation for primary Titan 2, not synchronization. See [D1 acceptance](docs/D1_TITAN2_ACCEPTANCE.md). Historical implementation and qualification text below is retained for traceability; no public distribution approval.
 
 **Implementation accepted for owner integration; unattended-device acceptance pending. Not qualified for public distribution.** Native Android sleep-only Bridge for Google Health / Fitbit Air to Health Connect. Sable Health remains a read-only consumer. See [R11.4 implementation acceptance](docs/R114_IMPLEMENTATION_ACCEPTANCE_2026-11-26.md) and [open device follow-up #10](https://github.com/aimindseye/sablehealth-bridge/issues/10).
 

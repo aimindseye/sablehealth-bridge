@@ -44,7 +44,16 @@ class R12NativeViewportTest {
     @Test
     fun darkQ25() = exercise(BridgeAppearance.DARK)
 
-    private fun exercise(appearance: BridgeAppearance) {
+    @Test
+    fun lightTitan2() = exercise(BridgeAppearance.LIGHT, true)
+
+    @Test
+    fun darkTitan2() = exercise(BridgeAppearance.DARK, true)
+
+    private fun exercise(
+        appearance: BridgeAppearance,
+        titan: Boolean = false,
+    ) {
         val prefs = compose.activity.getSharedPreferences("r12-native", Context.MODE_PRIVATE)
         prefs.edit().clear().commit()
         val ui = BridgeUiPreferences(prefs, existingInstall = true)
@@ -116,11 +125,11 @@ class R12NativeViewportTest {
                     sleep(appearance)
                 },
                 "sleep-source" to { sleepSource(appearance) },
-                "sleep-details" to { sleepDetails(appearance) },
+                "sleep-details" to { sleepDetails(appearance, titan) },
                 "history" to { history(appearance) },
                 "sources" to { sources(appearance) },
                 "settings" to { settings(appearance) },
-                "setup" to { setup(appearance) },
+                "setup" to { setup(appearance, titan) },
                 "preview-off" to {
                     compose.runOnIdle {
                         sync.value = SyncUiState()
@@ -129,6 +138,7 @@ class R12NativeViewportTest {
                     tab(BridgeTab.DASHBOARD)
                     tag("sync-manual").assertIsEnabled().performClick()
                     tag("preview-sleep").assertIsEnabled().performClick()
+                    if (titan) capture(appearance, "preview-off")
                 },
             )
         cases.forEach { (name, run) -> runGroup(name, failures, run) }
@@ -166,6 +176,7 @@ class R12NativeViewportTest {
         capture(appearance, "sleep")
         full(tag("preview-sleep"))
         full(tag("sleep-details"))
+        full(tag("d1-stage-bar"))
         full(compose.onNodeWithText("Session ratio: 80% · estimate"))
         full(compose.onNodeWithText("Automatic account · read-only preview"))
         tag("apply-sleep").assertDoesNotExist()
@@ -180,12 +191,15 @@ class R12NativeViewportTest {
         capture(appearance, "sleep-source")
     }
 
-    private fun sleepDetails(appearance: BridgeAppearance) {
+    private fun sleepDetails(
+        appearance: BridgeAppearance,
+        titan: Boolean,
+    ) {
         tab(BridgeTab.DASHBOARD)
         tab(BridgeTab.SLEEP)
         tag("sleep-details").performScrollTo().performClick()
         compose.onNodeWithText("Google summary: 60m asleep · 15m awake").performScrollTo().assertIsDisplayed()
-        capture(appearance, "sleep-details")
+        if (!titan) capture(appearance, "sleep-details")
     }
 
     private fun history(appearance: BridgeAppearance) {
@@ -216,13 +230,20 @@ class R12NativeViewportTest {
         full(tag("sync-toggle"))
     }
 
-    private fun setup(appearance: BridgeAppearance) {
+    private fun setup(
+        appearance: BridgeAppearance,
+        titan: Boolean,
+    ) {
         tab(BridgeTab.SETTINGS)
         tag("r12-setup").performScrollTo().performClick()
         compose.onNodeWithText("Next").performClick()
-        capture(appearance, "setup")
         full(tag("google-connect"))
         full(tag("health-connect"))
+        if (titan) {
+            full(compose.onNodeWithText("Review your connections"))
+            full(compose.onNodeWithText("Next or Setup later does not enable synchronization."))
+        }
+        capture(appearance, "setup")
         compose.onNodeWithText("Setup later").performClick()
     }
 

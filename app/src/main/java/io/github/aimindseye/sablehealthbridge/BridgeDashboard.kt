@@ -16,6 +16,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 
+private const val EXPANDED_CARD_PADDING_DP = 12
+
 @Composable
 internal fun BridgeDashboard(
     model: BridgePresentation,
@@ -23,9 +25,15 @@ internal fun BridgeDashboard(
 ) {
     val sync = model.sync
     val manual = model.manual
+    val expanded = d1ExpandedSquare()
+    val padding = if (expanded) EXPANDED_CARD_PADDING_DP.dp else 6.dp
     Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(6.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
-            Text(syncStatusLabel(sync.notice ?: sync.report.status), Modifier.testTag("sync-status"))
+        Column(Modifier.padding(padding), verticalArrangement = Arrangement.spacedBy(0.dp)) {
+            Text(
+                syncStatusLabel(sync.notice ?: sync.report.status),
+                Modifier.testTag("sync-status"),
+                style = if (expanded) MaterialTheme.typography.titleLarge else MaterialTheme.typography.bodyLarge,
+            )
             SyncCounts(sync.report)
             Text(
                 previewConnectionLabel(manual, sync),
@@ -51,7 +59,7 @@ internal fun BridgeDashboard(
     val preview = manual.preview
     if (preview != null) {
         Card(Modifier.fillMaxWidth().testTag("r13-dashboard-sleep")) {
-            Column(Modifier.padding(4.dp)) {
+            Column(Modifier.padding(if (expanded) padding else 4.dp)) {
                 Text(
                     "Selected sleep preview · ${preview.session.asleepMinutes()}m known asleep",
                     style = MaterialTheme.typography.labelMedium,

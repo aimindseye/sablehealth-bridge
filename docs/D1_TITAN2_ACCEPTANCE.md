@@ -1,0 +1,7 @@
+# D1 — Titan 2 Bridge presentation
+
+Baseline accepted R13 9013dbec515a9b8bf31403bcdad9e44fbc1546d9. Version 0.4.1-d1 (6). Titan 2 primary: Android 16/API 36, physical 1440x1440, effective 1436x1440, 400 dpi. Q25 retired from physical checks, P26 unavailable. Measured-window adaptive spacing, card padding, larger stage strip and header/navigation on expanded square displays. No permissions, network, sync/authorization policy, data changes, dependency or signer changes. Existing read-only preview, insert-only auto sync, history and diagnostics remain mandatory.
+
+Native Titan 2 light/dark synthetic tests retain all R13 semantic checks. On Titan the source and overlay details may occupy the same expanded viewport: capture source details and separate preview-off screen; verify overlay summary independently. Legacy Q25 retains all 16 original frame names and checks. Physical device: exact candidate, in-place upgrade, existing Titan 2 permissions/consent/history, unattended scheduled import and Sable Health display, no repeated manual Connect, no write from bound preview, both themes and keyboard. Held record may remain NOT_OBSERVED; no manufacture of conflicts. Existing security and differential coverage gates are unchanged. Owner alone merges.
+
+Keep the Q25 data export; do not reimport until reconciliation. Next W1, M3, private two-phone sync. No firmware or Google Health pairing changes.
