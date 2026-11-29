@@ -92,7 +92,8 @@ class R12PresentationTest {
         compose.runOnIdle {
             val fixture = syncFixture()
             val summary = SourceSleepSummary(60, 0, 60, 1, 0, listOf(SourceStageSummary("LIGHT", 60, 1)))
-            val source = requireNotNull(fixture.sourceInfo).copy(summary = summary, recordingMethod = "PASSIVELY_MEASURED")
+            val source =
+                requireNotNull(fixture.sourceInfo).copy(summary = summary, recordingMethod = "PASSIVELY_MEASURED")
             val session = fixture.copy(sourceInfo = source)
             manual.value =
                 ScreenState(
