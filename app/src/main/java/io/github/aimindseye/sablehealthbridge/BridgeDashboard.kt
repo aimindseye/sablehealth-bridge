@@ -28,7 +28,7 @@ internal fun BridgeDashboard(
             Text(syncStatusLabel(sync.notice ?: sync.report.status), Modifier.testTag("sync-status"))
             SyncCounts(sync.report)
             Text(
-                if (manual.connected) "Google preview authorized" else "Google preview: connect when needed",
+                previewConnectionLabel(manual, sync),
                 style = MaterialTheme.typography.labelSmall,
             )
             Text(
@@ -53,8 +53,10 @@ internal fun BridgeDashboard(
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(6.dp)) {
                 Text("Selected sleep preview", style = MaterialTheme.typography.labelSmall)
-                Text("${preview.session.asleepMinutes()}m known asleep", style = MaterialTheme.typography.titleMedium)
-                Text(sessionRatioLabel(preview.session), style = MaterialTheme.typography.labelSmall)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("${preview.session.asleepMinutes()}m asleep", style = MaterialTheme.typography.titleMedium)
+                    Text(sessionRatioLabel(preview.session), style = MaterialTheme.typography.labelSmall)
+                }
                 SleepStageRows(preview.session)
                 Text(actionLabel(preview.decision.action), style = MaterialTheme.typography.labelSmall)
             }
@@ -68,8 +70,11 @@ internal fun BridgeDashboard(
 internal fun BridgeSources(
     manual: ScreenState,
     actions: ScreenActions,
+    sync: SyncUiState,
 ) {
     Text("Sources", style = MaterialTheme.typography.titleMedium)
+    Text("Automatic: ${syncStatusLabel(sync.notice ?: sync.report.status)}")
+    Text(previewConnectionLabel(manual, sync), style = MaterialTheme.typography.bodySmall)
     ConnectionCard(manual, actions.authorize, actions.permission, actions.forget)
     Text(manual.message, style = MaterialTheme.typography.bodySmall)
     Text(
@@ -84,6 +89,17 @@ internal fun BridgeSources(
     }
     TextButton(onClick = actions.about, modifier = Modifier.heightIn(min = 48.dp)) { Text("Privacy & about") }
 }
+
+internal fun previewConnectionLabel(
+    manual: ScreenState,
+    sync: SyncUiState,
+): String =
+    when {
+        manual.connected -> "Manual preview authorized"
+        manual.boundReadOnly -> "Automatic account · read-only preview"
+        sync.enabled -> "Preview can use existing automatic consent"
+        else -> "Manual preview: connect when needed"
+    }
 
 @Composable
 internal fun BridgeSettings(

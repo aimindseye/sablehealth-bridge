@@ -153,6 +153,10 @@ private fun SourceDetails(sleep: SleepSession) {
         Text("Processing status unavailable", style = MaterialTheme.typography.bodySmall)
     }
     ExtraStageDetails(sleep, source)
+    Text(
+        "Recording: ${source.recordingMethod} · Device: ${source.formFactor}",
+        style = MaterialTheme.typography.bodySmall,
+    )
     val summary = source.summary
     if (summary != null && sleep.overlayInfo == null) {
         Text(
@@ -166,6 +170,20 @@ private fun SourceDetails(sleep: SleepSession) {
             style = MaterialTheme.typography.bodySmall,
         )
         Text("After wake: ${summary.minutesAfterWakeUp ?: "—"}m", style = MaterialTheme.typography.bodySmall)
+        SourceStageSummaries(summary.stages)
+    }
+}
+
+@Composable
+private fun SourceStageSummaries(stages: List<io.github.aimindseye.sablehealthbridge.core.SourceStageSummary>) {
+    if (stages.isNotEmpty()) {
+        Text("Google stage summary", style = MaterialTheme.typography.labelMedium)
+        stages.forEach { stage ->
+            Text(
+                "${stage.type} · ${stage.minutes ?: "—"}m · ${stage.count ?: "—"} intervals",
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
     }
 }
 

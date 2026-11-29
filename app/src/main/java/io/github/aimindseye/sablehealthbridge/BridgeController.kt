@@ -25,6 +25,7 @@ internal interface BridgeServices {
 internal class BridgeController(
     scope: CoroutineScope,
     private val services: BridgeServices,
+    private val boundPreview: (suspend () -> SleepBatch?)? = null,
 ) {
     private val operations = BridgeOperations(scope)
     var screen: ScreenState
@@ -88,22 +89,36 @@ internal class BridgeController(
 
     fun preview() {
         if (screen.busy) return
-        val access = token ?: return operations.fail("Connect Google Health first")
+        val access = token
+        if (access == null && boundPreview == null) return operations.fail("Connect Google Health first")
         clearBatch()
         operations.execute("Reading recent sleep sessions…") {
-            val batch = services.batch(access)
-            sessions = batch.sessions
-            screen =
-                screen.copy(
-                    sessionCount = sessions.size,
-                    heldCount = batch.heldCount,
-                    diagnostics = batch.diagnostics,
-                )
-            if (sessions.isEmpty()) {
-                screen = screen.copy(message = "No eligible completed sleep; review diagnostics")
-            } else {
-                operations.inspectAt(sessions[0], 0, services)
-            }
+            val batch =
+                if (access != null) {
+                    services.batch(access)
+                } else {
+                    boundPreview?.invoke() ?: throw Hold("Connect Google Health first")
+                }
+            showBatch(batch, access == null)
+        }
+    }
+
+    private suspend fun showBatch(
+        batch: SleepBatch,
+        readOnly: Boolean,
+    ) {
+        sessions = batch.sessions
+        screen =
+            screen.copy(
+                sessionCount = sessions.size,
+                heldCount = batch.heldCount,
+                diagnostics = batch.diagnostics,
+                boundReadOnly = readOnly,
+            )
+        if (sessions.isEmpty()) {
+            screen = screen.copy(message = "No eligible completed sleep; review diagnostics")
+        } else {
+            operations.inspectAt(sessions[0], 0, services)
         }
     }
 
@@ -115,7 +130,7 @@ internal class BridgeController(
 
     private fun clearBatch() {
         sessions = emptyList()
-        screen = screen.copy(sessionCount = 0, sessionIndex = 0, heldCount = 0, diagnostics = "")
+        screen = screen.copy(sessionCount = 0, sessionIndex = 0, heldCount = 0, diagnostics = "", boundReadOnly = false)
     }
 
     fun applyPreview() {

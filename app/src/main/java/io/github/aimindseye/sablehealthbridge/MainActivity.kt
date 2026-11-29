@@ -13,6 +13,7 @@ import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.AuthorizationResult
 import com.google.android.gms.auth.api.identity.Identity
 import com.google.android.gms.common.api.Scope
+import com.google.android.gms.tasks.Tasks
 import io.github.aimindseye.sablehealthbridge.core.Decision
 import io.github.aimindseye.sablehealthbridge.core.SLEEP_SCOPE
 import io.github.aimindseye.sablehealthbridge.core.SleepSession
@@ -20,6 +21,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.ZoneId
+import java.util.concurrent.TimeUnit
 
 internal data class Preview(
     val session: SleepSession,
@@ -36,13 +38,14 @@ internal data class ScreenState(
     val sessionCount: Int = 0,
     val heldCount: Int = 0,
     val diagnostics: String = "",
+    val boundReadOnly: Boolean = false,
 )
 
 class MainActivity : ComponentActivity() {
     private val sync = SyncCoordinator(this)
     private val health by lazy { ConnectSleep(this) }
     private val auth by lazy { Identity.getAuthorizationClient(this) }
-    private val controller: BridgeController by lazy { BridgeController(lifecycleScope, services) }
+    private val controller: BridgeController by lazy { BridgeController(lifecycleScope, services, ::previewWithConsent) }
     private val consent =
         registerForActivityResult(
             ActivityResultContracts.StartIntentSenderForResult(),
@@ -94,6 +97,21 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    private suspend fun previewWithConsent(): SleepBatch? =
+        withContext(Dispatchers.IO) {
+            val settings = SyncSettings(syncPreferences(this@MainActivity))
+            readBoundPreview(
+                settings,
+                authorize = {
+                    val result =
+                        Tasks.await(auth.authorize(probeAuthorizationRequest()), 30L, TimeUnit.SECONDS)
+                    ProbeAuthorization(result.hasResolution(), result.grantedScopes.orEmpty(), result.accessToken)
+                },
+                identity = ::readAccountBinding,
+                read = services::batch,
+            )
+        }
 
     private fun manualActions() =
         ScreenActions(

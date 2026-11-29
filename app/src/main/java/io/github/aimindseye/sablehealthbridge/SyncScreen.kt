@@ -75,10 +75,29 @@ internal fun SyncHistoryPanel(history: List<SyncReport>) {
                 "${syncStatusLabel(report.status)} · ${report.imported} imported · ${report.held} held",
                 style = MaterialTheme.typography.bodySmall,
             )
-            Text("${report.verified} verified", style = MaterialTheme.typography.labelSmall)
+            Text("${report.verified} verified · ${triggerLabel(report.trigger)}", style = MaterialTheme.typography.labelSmall)
+            if (report.held > 0) {
+                Text(heldExplanation(report), style = MaterialTheme.typography.labelSmall)
+            }
         }
     }
 }
+
+internal fun triggerLabel(trigger: SyncTrigger): String =
+    when (trigger) {
+        SyncTrigger.UNKNOWN -> "Origin unknown (legacy)"
+        SyncTrigger.SCHEDULED -> "Scheduled"
+        SyncTrigger.FOREGROUND -> "App opened"
+        SyncTrigger.MANUAL -> "Sync now"
+        SyncTrigger.ENABLE -> "Enabled sync"
+    }
+
+internal fun heldExplanation(report: SyncReport): String =
+    if (report.sourceHeld != null && report.policyHeld != null) {
+        "${report.sourceHeld} source deferred/conflicting · ${report.policyHeld} import safety held"
+    } else {
+        "Held reason not recorded; review sleep preview"
+    }
 
 @Composable
 private fun SyncInterval(

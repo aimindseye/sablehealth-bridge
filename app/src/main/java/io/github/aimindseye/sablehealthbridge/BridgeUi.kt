@@ -95,14 +95,15 @@ internal data class ScreenActions(
 internal fun BridgeScreen(
     state: ScreenState,
     actions: ScreenActions,
+    automaticEnabled: Boolean = false,
 ) {
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        PreviewActions(state, actions)
+        PreviewActions(state, actions, automaticEnabled)
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            if (!state.connected || !state.permissions) {
+            if ((!state.connected && !state.boundReadOnly) || !state.permissions) {
                 ConnectionCard(state, actions.authorize, actions.permission, actions.forget)
             }
             if (state.preview == null || state.busy) {
@@ -113,6 +114,9 @@ internal fun BridgeScreen(
                 )
             }
             SessionControls(state, actions)
+            if (state.boundReadOnly) {
+                Text("Automatic account · read-only preview", style = MaterialTheme.typography.labelSmall)
+            }
             state.preview?.let { SleepCard(it) }
         }
     }
@@ -122,15 +126,16 @@ internal fun BridgeScreen(
 private fun PreviewActions(
     state: ScreenState,
     actions: ScreenActions,
+    automaticEnabled: Boolean,
 ) {
     val decision = state.preview?.decision
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Button(
             onClick = actions.preview,
-            enabled = state.connected && !state.busy,
+            enabled = (state.connected || automaticEnabled) && !state.busy,
             modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("preview-sleep"),
         ) { Text(if (state.preview == null) "Preview recent sleep" else "Check again") }
-        if (decision?.canWrite == true) {
+        if (state.connected && decision?.canWrite == true) {
             Button(
                 onClick = actions.apply,
                 enabled = !state.busy,

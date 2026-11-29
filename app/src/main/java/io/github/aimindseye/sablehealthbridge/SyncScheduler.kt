@@ -23,7 +23,10 @@ internal interface SyncScheduler {
         replace: Boolean,
     )
 
-    suspend fun now(consent: SyncConsent)
+    suspend fun now(
+        consent: SyncConsent,
+        trigger: SyncTrigger = SyncTrigger.MANUAL,
+    )
 
     suspend fun cancel()
 }
@@ -44,20 +47,26 @@ internal class AndroidSyncScheduler(
                 PeriodicWorkRequestBuilder<AutomaticSyncWorker>(consent.minutes.toLong(), TimeUnit.MINUTES)
                     .setInitialDelay(consent.minutes.toLong(), TimeUnit.MINUTES)
                     .setConstraints(connectedNetwork)
-                    .setInputData(workDataOf(SYNC_GENERATION to consent.generation))
+                    .setInputData(workDataOf(SYNC_GENERATION to consent.generation, SYNC_TRIGGER to SyncTrigger.SCHEDULED.name))
+                    .addTag("sbr-trigger-v1")
                     .build()
-            val policy = if (replace) ExistingPeriodicWorkPolicy.UPDATE else ExistingPeriodicWorkPolicy.KEEP
+            val existing = manager.getWorkInfosForUniqueWork(SYNC_PERIODIC_WORK).get(SCHEDULER_TIMEOUT, TimeUnit.SECONDS)
+            val legacy = existing.any { !it.state.isFinished && "sbr-trigger-v1" !in it.tags }
+            val policy = if (replace || legacy) ExistingPeriodicWorkPolicy.UPDATE else ExistingPeriodicWorkPolicy.KEEP
             val operation = manager.enqueueUniquePeriodicWork(SYNC_PERIODIC_WORK, policy, request)
             operation.result.get(SCHEDULER_TIMEOUT, TimeUnit.SECONDS)
         }
     }
 
-    override suspend fun now(consent: SyncConsent) {
+    override suspend fun now(
+        consent: SyncConsent,
+        trigger: SyncTrigger,
+    ) {
         withContext(Dispatchers.IO) {
             val request =
                 OneTimeWorkRequestBuilder<AutomaticSyncWorker>()
                     .setConstraints(connectedNetwork)
-                    .setInputData(workDataOf(SYNC_GENERATION to consent.generation))
+                    .setInputData(workDataOf(SYNC_GENERATION to consent.generation, SYNC_TRIGGER to trigger.name))
                     .build()
             val operation = manager.enqueueUniqueWork(SYNC_NOW_WORK, ExistingWorkPolicy.KEEP, request)
             operation.result.get(SCHEDULER_TIMEOUT, TimeUnit.SECONDS)

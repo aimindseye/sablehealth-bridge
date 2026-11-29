@@ -42,6 +42,7 @@ internal fun schemaReport(points: List<JSONObject>): String {
         appendLine(fieldReport("Interval fields", sleeps.mapNotNull { it.optJSONObject("interval") }, intervalFields))
         appendLine(fieldReport("Metadata fields", metadata.filterNotNull(), metaFields))
         appendLine(fieldReport("Summary fields", sleeps.mapNotNull { it.optJSONObject("summary") }, summaryFields))
+        appendLine(capabilityReport(sleeps))
         appendLine(fieldReport("Primary stage fields", stages, stageFields))
         appendLine(fieldReport("Awakening fields", awake, stageFields))
         appendLine(fieldReport("Out of bed fields", outOfBed, stageFields))
