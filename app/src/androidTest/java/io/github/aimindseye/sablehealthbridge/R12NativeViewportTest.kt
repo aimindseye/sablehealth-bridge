@@ -129,7 +129,7 @@ class R12NativeViewportTest {
                 "history" to { history(appearance) },
                 "sources" to { sources(appearance) },
                 "settings" to { settings(appearance) },
-                "setup" to { setup(appearance) },
+                "setup" to { setup(appearance, titan) },
                 "preview-off" to {
                     compose.runOnIdle {
                         sync.value = SyncUiState()
@@ -230,13 +230,20 @@ class R12NativeViewportTest {
         full(tag("sync-toggle"))
     }
 
-    private fun setup(appearance: BridgeAppearance) {
+    private fun setup(
+        appearance: BridgeAppearance,
+        titan: Boolean,
+    ) {
         tab(BridgeTab.SETTINGS)
         tag("r12-setup").performScrollTo().performClick()
         compose.onNodeWithText("Next").performClick()
-        capture(appearance, "setup")
         full(tag("google-connect"))
         full(tag("health-connect"))
+        if (titan) {
+            full(compose.onNodeWithText("Review your connections"))
+            full(compose.onNodeWithText("Next or Setup later does not enable synchronization."))
+        }
+        capture(appearance, "setup")
         compose.onNodeWithText("Setup later").performClick()
     }
 

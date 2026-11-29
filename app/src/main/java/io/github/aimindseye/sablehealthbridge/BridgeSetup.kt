@@ -28,15 +28,19 @@ internal fun BridgeSetup(
     finish: () -> Unit,
 ) {
     var step by rememberSaveable { mutableIntStateOf(0) }
+    val expanded = d1ExpandedSquare()
     Column(Modifier.fillMaxSize()) {
         Text("Setup · ${step + 1}/3", style = MaterialTheme.typography.titleMedium)
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+            verticalArrangement = if (expanded) Arrangement.Center else Arrangement.Top,
+        ) {
             when (step) {
                 0 -> {
                     Text("Connect the Google account used by Fitbit Air.")
                     Text("Only sleep read access is requested. Preview is read-only.")
                 }
-                1 -> ConnectionCard(manual, actions.authorize, actions.permission, actions.forget)
+                1 -> SetupConnections(manual, actions, expanded)
                 else -> {
                     Text("Preview sleep from the Sleep tab.")
                     Text("Automatic imports are optional. Enable them explicitly in Settings.")
@@ -52,6 +56,31 @@ internal fun BridgeSetup(
                 onClick = { if (step == SETUP_LAST_STEP) finish() else step++ },
                 modifier = Modifier.heightIn(min = 48.dp),
             ) { Text(if (step == SETUP_LAST_STEP) "Finish" else "Next") }
+        }
+    }
+}
+
+@Composable
+private fun SetupConnections(
+    manual: ScreenState,
+    actions: ScreenActions,
+    expanded: Boolean,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(if (expanded) 12.dp else 0.dp)) {
+        if (expanded) {
+            Text("Review your connections", style = MaterialTheme.typography.titleLarge)
+            Text(
+                "Use the Google account associated with Fitbit Air. Health Connect access is managed separately.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        ConnectionCard(manual, actions.authorize, actions.permission, actions.forget)
+        if (expanded) {
+            Text(
+                "Preview is read-only. Automatic imports require separate consent in Settings.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Text("Next or Setup later does not enable synchronization.", style = MaterialTheme.typography.bodyMedium)
         }
     }
 }
