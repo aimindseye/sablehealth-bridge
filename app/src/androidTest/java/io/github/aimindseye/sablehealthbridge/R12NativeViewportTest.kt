@@ -6,9 +6,11 @@ import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -191,7 +193,11 @@ class R12NativeViewportTest {
         capture(appearance, "history")
         compose.onNodeWithText("Last run complete · 2 imported · 1 held").assertIsDisplayed()
         compose.onNodeWithText("1 verified · Scheduled").assertIsDisplayed()
-        compose.onNodeWithText("1 conflict needs review").assertIsDisplayed()
+        compose.onNodeWithText("1 verified · App opened").assertIsDisplayed()
+        compose.onNodeWithText("1 verified · Sync now").assertIsDisplayed()
+        val reasons = compose.onAllNodesWithText("1 conflict needs review")
+        reasons.assertCountEquals(3)
+        reasons[0].assertIsDisplayed()
     }
 
     private fun sources(appearance: BridgeAppearance) {
