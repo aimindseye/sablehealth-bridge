@@ -13,6 +13,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import io.github.aimindseye.sablehealthbridge.core.Action
 import io.github.aimindseye.sablehealthbridge.core.Decision
+import io.github.aimindseye.sablehealthbridge.core.SourceSleepSummary
+import io.github.aimindseye.sablehealthbridge.core.SourceStageSummary
 import io.github.aimindseye.sablehealthbridge.core.StageType
 import org.junit.Rule
 import org.junit.Test
@@ -79,6 +81,37 @@ class R12PresentationTest {
         compose.onNodeWithTag("apply-sleep").assertDoesNotExist()
         compose.onNodeWithTag("preview-sleep").performClick()
         compose.runOnIdle { check(calls.last() == "preview" && "apply" !in calls) }
+    }
+
+    @Test
+    fun storedConsentEnablesPreviewWithoutManualWriteAndShowsSourceSummary() {
+        mount()
+        compose.runOnIdle { manual.value = ScreenState(permissions = true) }
+        compose.onNodeWithTag("sync-manual").performClick()
+        compose.onNodeWithTag("preview-sleep").assertIsEnabled().performClick()
+        compose.runOnIdle {
+            val fixture = syncFixture()
+            val summary = SourceSleepSummary(60, 0, 60, 1, 0, listOf(SourceStageSummary("LIGHT", 60, 1)))
+            val source =
+                requireNotNull(fixture.sourceInfo).copy(summary = summary, recordingMethod = "PASSIVELY_MEASURED")
+            val session = fixture.copy(sourceInfo = source)
+            manual.value =
+                ScreenState(
+                    permissions = true,
+                    preview = Preview(session, Decision(Action.INSERT)),
+                    boundReadOnly = true,
+                )
+        }
+        compose.onNodeWithText("Automatic account · read-only preview").assertIsDisplayed()
+        compose.onNodeWithTag("apply-sleep").assertDoesNotExist()
+        compose.onNodeWithText("Connect manually to review a possible change").assertExists()
+        compose.onNodeWithTag("sleep-details").performScrollTo().performClick()
+        compose.onNodeWithText("Google stage summary").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("LIGHT · 60m · 1 intervals").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("r12-tab-SOURCES").performClick()
+        compose.onNodeWithText("Read-only preview (automatic account)").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("google-connect").performScrollTo().performClick()
+        compose.runOnIdle { check(calls == listOf("preview", "authorize")) }
     }
 
     @Test

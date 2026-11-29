@@ -72,8 +72,10 @@ class SyncSettingsTest {
             val stale = executeSyncWork(settings, "stale", { error("must not run") })
             check(stale.status == SyncStatus.OFF)
             val ports = FixtureSyncPorts()
-            val report = executeSyncWork(settings, consent.generation, { ports }, syncFixtureEnd)
+            val report = executeSyncWork(settings, consent.generation, { ports }, syncFixtureEnd, SyncTrigger.SCHEDULED)
             check(report.status == SyncStatus.COMPLETE && settings.report() == report)
             check(settings.current()?.initial == false && report.imported == 1)
+            check(report.trigger == SyncTrigger.SCHEDULED && report.holds?.deferred == 2)
+            check(settings.history().single() == report)
         }
 }

@@ -37,6 +37,7 @@ class SyncCoordinatorTest {
             coordinator.syncNow(restore = true)
             awaitSync { fixture.scheduler.calls.size == 5 }
             check(fixture.scheduler.calls.takeLast(2) == listOf("keep", "now"))
+            check(fixture.scheduler.triggers == listOf(SyncTrigger.ENABLE, SyncTrigger.MANUAL, SyncTrigger.FOREGROUND))
             coordinator.disable()
             awaitSync { !coordinator.state.enabled && !coordinator.state.busy }
             check(fixture.scheduler.calls.last() == "cancel")
@@ -127,6 +128,7 @@ private class CoordinatorFixture(
 
 private class FixtureScheduler : SyncScheduler {
     val calls = mutableListOf<String>()
+    val triggers = mutableListOf<SyncTrigger>()
     var failSchedule = false
     var failCancel = false
 
@@ -138,8 +140,12 @@ private class FixtureScheduler : SyncScheduler {
         check(!failSchedule)
     }
 
-    override suspend fun now(consent: SyncConsent) {
+    override suspend fun now(
+        consent: SyncConsent,
+        trigger: SyncTrigger,
+    ) {
         calls.add("now")
+        triggers.add(trigger)
     }
 
     override suspend fun cancel() {

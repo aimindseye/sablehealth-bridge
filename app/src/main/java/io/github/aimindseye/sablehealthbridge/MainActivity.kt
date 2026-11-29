@@ -17,6 +17,7 @@ import io.github.aimindseye.sablehealthbridge.core.Decision
 import io.github.aimindseye.sablehealthbridge.core.SLEEP_SCOPE
 import io.github.aimindseye.sablehealthbridge.core.SleepSession
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.ZoneId
@@ -36,13 +37,16 @@ internal data class ScreenState(
     val sessionCount: Int = 0,
     val heldCount: Int = 0,
     val diagnostics: String = "",
+    val boundReadOnly: Boolean = false,
 )
 
 class MainActivity : ComponentActivity() {
     private val sync = SyncCoordinator(this)
     private val health by lazy { ConnectSleep(this) }
     private val auth by lazy { Identity.getAuthorizationClient(this) }
-    private val controller: BridgeController by lazy { BridgeController(lifecycleScope, services) }
+    private val controller: BridgeController by lazy {
+        BridgeController(lifecycleScope, services) { androidBoundPreview(this, services::batch) }
+    }
     private val consent =
         registerForActivityResult(
             ActivityResultContracts.StartIntentSenderForResult(),
@@ -65,6 +69,8 @@ class MainActivity : ComponentActivity() {
             override fun authorize() = launchAuthorization()
 
             override fun healthAvailable(): Boolean = health.available()
+
+            override suspend fun healthAccess(): Boolean = health.hasSleepAccess()
 
             override fun requestPermissions() = healthConsent.launch(SLEEP_PERMISSIONS)
 
@@ -117,6 +123,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         sync.syncNow(restore = true)
+        lifecycleScope.launch { controller.refreshPermissions() }
     }
 
     override fun onStop() {

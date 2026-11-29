@@ -80,7 +80,8 @@ internal class SyncCoordinator(
     fun syncNow(restore: Boolean = false) {
         val consent = settings.current()
         if (consent != null && !state.busy) {
-            launchSchedule(consent, restore, replace = false)
+            val trigger = if (restore) SyncTrigger.FOREGROUND else SyncTrigger.MANUAL
+            launchSchedule(consent, restore, replace = false, trigger = trigger)
         }
     }
 
@@ -98,7 +99,7 @@ internal class SyncCoordinator(
                     }
                 state = state.copy(busy = false)
                 refresh()
-                launchSchedule(consent, restore = true, replace = true)
+                launchSchedule(consent, restore = true, replace = true, trigger = SyncTrigger.ENABLE)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (stop: SyncHalt) {
@@ -113,12 +114,13 @@ internal class SyncCoordinator(
         consent: SyncConsent,
         restore: Boolean,
         replace: Boolean,
+        trigger: SyncTrigger,
     ) {
         activity.lifecycleScope.launch {
             try {
                 scheduleLock.withLock {
                     if (restore && settings.isCurrent(consent)) scheduler.schedule(consent, replace)
-                    if (settings.isCurrent(consent)) scheduler.now(consent)
+                    if (settings.isCurrent(consent)) scheduler.now(consent, trigger)
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled

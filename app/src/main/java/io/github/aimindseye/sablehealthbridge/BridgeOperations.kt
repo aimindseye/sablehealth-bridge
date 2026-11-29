@@ -13,6 +13,33 @@ internal class BridgeOperations(
     private val scope: CoroutineScope,
 ) {
     var screen by mutableStateOf(ScreenState())
+    var sessions = emptyList<SleepSession>()
+        private set
+
+    suspend fun showBatch(
+        batch: SleepBatch,
+        readOnly: Boolean,
+        services: BridgeServices,
+    ) {
+        sessions = batch.sessions
+        screen =
+            screen.copy(
+                sessionCount = sessions.size,
+                heldCount = batch.heldCount,
+                diagnostics = batch.diagnostics,
+                boundReadOnly = readOnly,
+            )
+        if (sessions.isEmpty()) {
+            screen = screen.copy(message = "No eligible completed sleep; review diagnostics")
+        } else {
+            inspectAt(sessions[0], 0, services)
+        }
+    }
+
+    fun clearBatch() {
+        sessions = emptyList()
+        screen = screen.copy(sessionCount = 0, sessionIndex = 0, heldCount = 0, diagnostics = "", boundReadOnly = false)
+    }
 
     suspend fun inspectAt(
         session: SleepSession,

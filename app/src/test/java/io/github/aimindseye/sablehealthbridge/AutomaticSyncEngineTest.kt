@@ -67,6 +67,7 @@ class AutomaticSyncEngineTest {
             ports.action = Action.INSERT
             val missing = runAutomaticSync(syncConsent(false), ports, syncFixtureEnd)
             check(missing.held == 3 && ports.calls == 1)
+            check(missing.holds == SyncHoldReasons(deferred = 2, seen = 1))
         }
 
     @Test
@@ -107,6 +108,7 @@ class AutomaticSyncEngineTest {
             ports.verify = true
             val next = runAutomaticSync(syncConsent(false), ports, syncFixtureEnd)
             check(next.held == 3 && ports.calls == 1)
+            check(next.holds == SyncHoldReasons(deferred = 2, uncertain = 1))
             ports.confirmed = SyncJournalState.UNSEEN
             for (action in listOf(Action.UPDATE, Action.CONFLICT, Action.REMOVE_OWN_DUPLICATE)) {
                 ports.action = action

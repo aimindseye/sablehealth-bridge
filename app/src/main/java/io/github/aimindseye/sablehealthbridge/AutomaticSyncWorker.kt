@@ -21,6 +21,7 @@ import java.time.ZoneId
 import java.util.concurrent.TimeUnit
 
 internal const val SYNC_GENERATION = "sync_generation"
+internal const val SYNC_TRIGGER = "sync_trigger"
 private const val SYNC_AUTH_TIMEOUT_SECONDS = 30L
 private val syncRunLock = Mutex()
 
@@ -41,6 +42,7 @@ class AutomaticSyncWorker(
                         ports = { consent ->
                             AndroidAutomaticSyncPorts(applicationContext, settings, SyncJournal(prefs), consent)
                         },
+                        trigger = syncTrigger(inputData.getString(SYNC_TRIGGER)),
                     )
                 if (report.status in setOf(SyncStatus.FAILED, SyncStatus.WRITE_UNCERTAIN)) {
                     Result.failure()
@@ -56,12 +58,13 @@ internal suspend fun executeSyncWork(
     generation: String?,
     ports: (SyncConsent) -> AutomaticSyncPorts,
     now: Instant = Instant.now(),
+    trigger: SyncTrigger = SyncTrigger.UNKNOWN,
 ): SyncReport {
     val consent = settings.current()
     if (consent == null || consent.generation != generation) return SyncReport(SyncStatus.OFF)
-    settings.record(consent, settings.report().copy(status = SyncStatus.RUNNING))
+    settings.record(consent, settings.report().copy(status = SyncStatus.RUNNING, trigger = trigger))
     val result = runAutomaticSync(consent, ports(consent), now)
-    val report = result.copy(finishedAt = Instant.now().toEpochMilli())
+    val report = result.copy(finishedAt = Instant.now().toEpochMilli(), trigger = trigger)
     settings.record(consent, report)
     return report
 }

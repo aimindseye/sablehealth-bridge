@@ -24,15 +24,15 @@ internal fun BridgeDashboard(
     val sync = model.sync
     val manual = model.manual
     Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(Modifier.padding(6.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
             Text(syncStatusLabel(sync.notice ?: sync.report.status), Modifier.testTag("sync-status"))
             SyncCounts(sync.report)
             Text(
-                if (manual.connected) "Google preview authorized" else "Google preview: connect when needed",
+                previewConnectionLabel(manual, sync),
                 style = MaterialTheme.typography.labelSmall,
             )
             Text(
-                if (manual.permissions) "Health Connect sleep access checked" else "Preview sleep access not checked",
+                if (manual.permissions) "Health Connect sleep access checked" else "Sleep access not confirmed",
                 style = MaterialTheme.typography.labelSmall,
             )
         }
@@ -50,13 +50,15 @@ internal fun BridgeDashboard(
     }
     val preview = manual.preview
     if (preview != null) {
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(6.dp)) {
-                Text("Selected sleep preview", style = MaterialTheme.typography.labelSmall)
-                Text("${preview.session.asleepMinutes()}m known asleep", style = MaterialTheme.typography.titleMedium)
+        Card(Modifier.fillMaxWidth().testTag("r13-dashboard-sleep")) {
+            Column(Modifier.padding(4.dp)) {
+                Text(
+                    "Selected sleep preview · ${preview.session.asleepMinutes()}m known asleep",
+                    style = MaterialTheme.typography.labelMedium,
+                )
                 Text(sessionRatioLabel(preview.session), style = MaterialTheme.typography.labelSmall)
                 SleepStageRows(preview.session)
-                Text(actionLabel(preview.decision.action), style = MaterialTheme.typography.labelSmall)
+                Text(previewDecisionLabel(preview, manual.boundReadOnly), style = MaterialTheme.typography.labelSmall)
             }
         }
     } else {
@@ -68,9 +70,12 @@ internal fun BridgeDashboard(
 internal fun BridgeSources(
     manual: ScreenState,
     actions: ScreenActions,
+    sync: SyncUiState,
 ) {
     Text("Sources", style = MaterialTheme.typography.titleMedium)
     ConnectionCard(manual, actions.authorize, actions.permission, actions.forget)
+    Text("Automatic: ${syncStatusLabel(sync.notice ?: sync.report.status)}")
+    Text(previewConnectionLabel(manual, sync), style = MaterialTheme.typography.bodySmall)
     Text(manual.message, style = MaterialTheme.typography.bodySmall)
     Text(
         "Manual preview authorization is separate from automatic sync consent. " +
@@ -84,6 +89,27 @@ internal fun BridgeSources(
     }
     TextButton(onClick = actions.about, modifier = Modifier.heightIn(min = 48.dp)) { Text("Privacy & about") }
 }
+
+internal fun previewDecisionLabel(
+    preview: Preview,
+    readOnly: Boolean,
+): String =
+    if (readOnly && preview.decision.canWrite) {
+        "Connect manually to review a possible change"
+    } else {
+        actionLabel(preview.decision.action)
+    }
+
+internal fun previewConnectionLabel(
+    manual: ScreenState,
+    sync: SyncUiState,
+): String =
+    when {
+        manual.connected -> "Manual preview authorized"
+        manual.boundReadOnly -> "Read-only preview (automatic account)"
+        sync.enabled -> "Preview can use existing automatic consent"
+        else -> "Manual preview: connect when needed"
+    }
 
 @Composable
 internal fun BridgeSettings(

@@ -95,14 +95,15 @@ internal data class ScreenActions(
 internal fun BridgeScreen(
     state: ScreenState,
     actions: ScreenActions,
+    automaticEnabled: Boolean = false,
 ) {
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        PreviewActions(state, actions)
+        PreviewActions(state, actions, automaticEnabled)
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            if (!state.connected || !state.permissions) {
+            if ((!state.connected && !state.boundReadOnly) || !state.permissions) {
                 ConnectionCard(state, actions.authorize, actions.permission, actions.forget)
             }
             if (state.preview == null || state.busy) {
@@ -113,7 +114,10 @@ internal fun BridgeScreen(
                 )
             }
             SessionControls(state, actions)
-            state.preview?.let { SleepCard(it) }
+            if (state.boundReadOnly) {
+                Text("Automatic account · read-only preview", style = MaterialTheme.typography.labelSmall)
+            }
+            state.preview?.let { SleepCard(it, state.boundReadOnly) }
         }
     }
 }
@@ -122,15 +126,16 @@ internal fun BridgeScreen(
 private fun PreviewActions(
     state: ScreenState,
     actions: ScreenActions,
+    automaticEnabled: Boolean,
 ) {
     val decision = state.preview?.decision
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Button(
             onClick = actions.preview,
-            enabled = state.connected && !state.busy,
+            enabled = (state.connected || automaticEnabled) && !state.busy,
             modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("preview-sleep"),
         ) { Text(if (state.preview == null) "Preview recent sleep" else "Check again") }
-        if (decision?.canWrite == true) {
+        if (state.connected && !state.boundReadOnly && decision?.canWrite == true) {
             Button(
                 onClick = actions.apply,
                 enabled = !state.busy,
@@ -151,7 +156,7 @@ internal fun ConnectionCard(
         Column(Modifier.padding(horizontal = 8.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Column(Modifier.weight(1f).padding(top = 8.dp)) {
-                    Text("Google Health", style = MaterialTheme.typography.titleSmall)
+                    Text("Google Health · manual preview", style = MaterialTheme.typography.titleSmall)
                     Text(
                         if (state.connected) "Authorized" else "Not connected",
                         style = MaterialTheme.typography.labelSmall,
@@ -242,7 +247,7 @@ internal fun PrivacyScreen(back: () -> Unit) {
         ) {
             Text("Privacy & about", style = MaterialTheme.typography.titleLarge)
             Text(
-                "SB-R12 · ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) · " +
+                "SB-R13 · ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) · " +
                     BuildConfig.SOURCE_REVISION,
             )
             Text(
@@ -254,7 +259,8 @@ internal fun PrivacyScreen(back: () -> Unit) {
                     "inserts only new completed sleep. Other apps' records are never altered.",
             )
             Text(
-                "Automatic sync retains a salted account binding, opaque import identities, and aggregate status " +
+                "Preview can silently read the bound automatic account without enabling manual writes. " +
+                    "Automatic sync retains a salted account binding, opaque import identities, and aggregate status " +
                     "locally. No tokens or raw sleep records are persisted. " +
                     "Stop sync to prevent new automatic writes. " +
                     "An already submitted write may complete. Revoke access in Google account settings.",

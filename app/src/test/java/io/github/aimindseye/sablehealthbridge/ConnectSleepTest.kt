@@ -44,6 +44,17 @@ class ConnectSleepTest {
         }
 
     @Test
+    fun permissionStatusReadDoesNotTouchRecords() =
+        runBlocking {
+            check(bridge.hasSleepAccess())
+            store.permissions = emptySet()
+            check(!bridge.hasSleepAccess())
+            store.ready = false
+            check(!bridge.hasSleepAccess())
+            check(store.reads == 0 && store.inserts == 0 && store.deletes.isEmpty())
+        }
+
+    @Test
     fun foreignMatchArrivesAfterPreview() =
         runBlocking {
             val decision = bridge.inspect(session)

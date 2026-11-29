@@ -54,9 +54,9 @@ internal fun SyncScreen(
 @Composable
 internal fun SyncCounts(report: SyncReport) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-        Text("Imported\n${report.imported}", style = MaterialTheme.typography.bodyMedium)
-        Text("Verified\n${report.verified}", style = MaterialTheme.typography.bodyMedium)
-        Text("Held\n${report.held}", style = MaterialTheme.typography.bodyMedium)
+        Text("Imported ${report.imported}", style = MaterialTheme.typography.labelMedium)
+        Text("Verified ${report.verified}", style = MaterialTheme.typography.labelMedium)
+        Text("Held ${report.held}", style = MaterialTheme.typography.labelMedium)
     }
     Text("Last run: ${syncRunTime(report)}", style = MaterialTheme.typography.labelSmall)
 }
@@ -75,10 +75,29 @@ internal fun SyncHistoryPanel(history: List<SyncReport>) {
                 "${syncStatusLabel(report.status)} · ${report.imported} imported · ${report.held} held",
                 style = MaterialTheme.typography.bodySmall,
             )
-            Text("${report.verified} verified", style = MaterialTheme.typography.labelSmall)
+            Text(
+                "${report.verified} verified · ${triggerLabel(report.trigger)}",
+                style = MaterialTheme.typography.labelSmall,
+            )
+            if (report.held > 0) {
+                Text(heldExplanation(report), style = MaterialTheme.typography.labelSmall)
+            }
         }
     }
 }
+
+internal fun triggerLabel(trigger: SyncTrigger): String =
+    when (trigger) {
+        SyncTrigger.UNKNOWN -> "Origin unknown (legacy)"
+        SyncTrigger.SCHEDULED -> "Scheduled"
+        SyncTrigger.FOREGROUND -> "App opened"
+        SyncTrigger.MANUAL -> "Sync now"
+        SyncTrigger.ENABLE -> "Enabled sync"
+    }
+
+private const val UNKNOWN_HELD_REASON = "Held reason not recorded; review sleep preview"
+
+internal fun heldExplanation(report: SyncReport): String = report.holds?.description() ?: UNKNOWN_HELD_REASON
 
 @Composable
 private fun SyncInterval(

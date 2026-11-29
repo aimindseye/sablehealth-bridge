@@ -109,7 +109,7 @@ private fun BridgeTabContent(
     setup: () -> Unit,
 ) {
     if (tab == BridgeTab.SLEEP) {
-        BridgeScreen(model.manual, model.actions)
+        BridgeScreen(model.manual, model.actions, model.sync.enabled)
     } else {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
@@ -121,7 +121,7 @@ private fun BridgeTabContent(
                     Text("Sync history", style = MaterialTheme.typography.titleMedium)
                     SyncHistoryPanel(model.sync.history)
                 }
-                BridgeTab.SOURCES -> BridgeSources(model.manual, model.actions)
+                BridgeTab.SOURCES -> BridgeSources(model.manual, model.actions, model.sync)
                 BridgeTab.SETTINGS -> BridgeSettings(model, setup)
                 BridgeTab.SLEEP -> Unit
             }

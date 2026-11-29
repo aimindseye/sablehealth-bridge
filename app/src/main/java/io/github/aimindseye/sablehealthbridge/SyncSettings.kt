@@ -82,6 +82,8 @@ internal class SyncSettings(
                 prefs.getInt("verified", 0),
                 prefs.getInt("held", 0),
                 prefs.getLong("finished", 0),
+                syncTrigger(prefs.getString("trigger", null)),
+                decodeHoldReasons(prefs.getString("holds", null), prefs.getInt("held", 0)),
             )
         }
 
@@ -99,6 +101,8 @@ internal class SyncSettings(
                 editor.putInt("verified", report.verified)
                 editor.putInt("held", report.held)
                 editor.putLong("finished", report.finishedAt)
+                editor.putString("trigger", report.trigger.name)
+                editor.putString("holds", report.holds?.encode())
                 if (report.status == SyncStatus.COMPLETE) editor.putBoolean("initial_complete", true)
                 if (report.status in pauseStatuses) editor.remove("generation")
                 if (report.finishedAt > 0 && report.status != SyncStatus.RUNNING) {

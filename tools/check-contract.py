@@ -45,4 +45,9 @@ assert 'UNRESOLVED_ATTEMPT' in journal and 'editor.commit()' in journal
 for text in (auto, engine, scheduler):
     assert 'deleteRecords(' not in text and 'pendingIntent' not in text
 assert 'fresh.action != Action.INSERT' in writer
+bound = (source / 'BoundPreview.kt').read_text()
+assert 'silentAccess(authorize())' in bound and 'consent.binding' in bound
+assert bound.count('requireCurrentPreviewConsent(settings, consent)') == 3
+assert 'screen.boundReadOnly' in activity
+assert all(token not in bound for token in ('pendingIntent', '.apply(', 'insertRecords(', 'deleteRecords('))
 print('RESULT=PASS_SBR2A_SOURCE_CONTRACT')

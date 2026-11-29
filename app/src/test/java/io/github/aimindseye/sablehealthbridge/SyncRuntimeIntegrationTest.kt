@@ -2,7 +2,9 @@ package io.github.aimindseye.sablehealthbridge
 
 import androidx.activity.ComponentActivity
 import androidx.work.Data
+import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ListenableWorker
+import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.testing.TestListenableWorkerBuilder
@@ -70,14 +72,25 @@ class SyncRuntimeIntegrationTest {
             try {
                 val scheduler = AndroidSyncScheduler(context)
                 val consent = syncConsent()
-                scheduler.schedule(consent, replace = true)
+                val legacy =
+                    PeriodicWorkRequestBuilder<AutomaticSyncWorker>(30, TimeUnit.MINUTES)
+                        .setInitialDelay(30, TimeUnit.MINUTES)
+                        .setInputData(workDataOf(SYNC_GENERATION to consent.generation))
+                        .build()
+                manager
+                    .enqueueUniquePeriodicWork(SYNC_PERIODIC_WORK, ExistingPeriodicWorkPolicy.KEEP, legacy)
+                    .result
+                    .get(SYNC_WAIT_SECONDS, TimeUnit.SECONDS)
+                scheduler.schedule(consent, replace = false)
                 scheduler.schedule(consent, replace = false)
                 val first =
                     manager
                         .getWorkInfosForUniqueWork(SYNC_PERIODIC_WORK)
                         .get(SYNC_WAIT_SECONDS, TimeUnit.SECONDS)
                 check(first.count { !it.state.isFinished } == 1)
-                check(first.single { !it.state.isFinished }.state == WorkInfo.State.ENQUEUED)
+                val active = first.single { !it.state.isFinished }
+                check(active.state == WorkInfo.State.ENQUEUED)
+                check(active.id == legacy.id && TRIGGER_SCHEMA_TAG in active.tags)
                 scheduler.now(consent)
                 scheduler.cancel()
                 val after =
