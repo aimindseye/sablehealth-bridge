@@ -125,7 +125,7 @@ class R12NativeViewportTest {
                     sleep(appearance)
                 },
                 "sleep-source" to { sleepSource(appearance) },
-                "sleep-details" to { sleepDetails(appearance, titan) },
+                "sleep-details" to { sleepDetails() },
                 "history" to { history(appearance) },
                 "sources" to { sources(appearance) },
                 "settings" to { settings(appearance) },
@@ -138,7 +138,7 @@ class R12NativeViewportTest {
                     tab(BridgeTab.DASHBOARD)
                     tag("sync-manual").assertIsEnabled().performClick()
                     tag("preview-sleep").assertIsEnabled().performClick()
-                    if (titan) capture(appearance, "preview-off")
+                    capture(appearance, "preview-off")
                 },
             )
         cases.forEach { (name, run) -> runGroup(name, failures, run) }
@@ -191,15 +191,11 @@ class R12NativeViewportTest {
         capture(appearance, "sleep-source")
     }
 
-    private fun sleepDetails(
-        appearance: BridgeAppearance,
-        titan: Boolean,
-    ) {
+    private fun sleepDetails() {
         tab(BridgeTab.DASHBOARD)
         tab(BridgeTab.SLEEP)
         tag("sleep-details").performScrollTo().performClick()
         compose.onNodeWithText("Google summary: 60m asleep · 15m awake").performScrollTo().assertIsDisplayed()
-        if (!titan) capture(appearance, "sleep-details")
     }
 
     private fun history(appearance: BridgeAppearance) {
