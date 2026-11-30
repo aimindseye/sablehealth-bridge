@@ -17,9 +17,8 @@ internal enum class BridgeDevice(
     val label: String,
 ) {
     AUTO("Auto"),
-    Q25("Q25"),
     TITAN_2("Titan 2"),
-    P26("P26"),
+    S25_ULTRA("Galaxy S25 Ultra"),
 }
 
 /** Presentation settings only. Does not read, grant or modify any synchronization consent. */
@@ -35,10 +34,7 @@ internal class BridgeUiPreferences(
     )
         private set
 
-    var device by mutableStateOf(
-        BridgeDevice.entries.firstOrNull { it.name == store.getString("device", null) }
-            ?: BridgeDevice.AUTO,
-    )
+    var device by mutableStateOf(restoreBridgeDevice(store))
         private set
 
     fun completeSetup() {
@@ -54,4 +50,11 @@ internal class BridgeUiPreferences(
         device = value
         store.edit().putString("device", value.name).apply()
     }
+}
+
+internal fun restoreBridgeDevice(store: SharedPreferences): BridgeDevice {
+    val saved = store.getString("device", null)
+    val device = BridgeDevice.entries.firstOrNull { it.name == saved } ?: BridgeDevice.AUTO
+    if (saved != null && saved != device.name) store.edit().putString("device", device.name).apply()
+    return device
 }

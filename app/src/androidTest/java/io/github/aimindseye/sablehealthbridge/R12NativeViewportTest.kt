@@ -39,10 +39,10 @@ class R12NativeViewportTest {
     private val calls = mutableListOf<String>()
 
     @Test
-    fun lightQ25() = exercise(BridgeAppearance.LIGHT)
+    fun lightS25Ultra() = exercise(BridgeAppearance.LIGHT)
 
     @Test
-    fun darkQ25() = exercise(BridgeAppearance.DARK)
+    fun darkS25Ultra() = exercise(BridgeAppearance.DARK)
 
     @Test
     fun lightTitan2() = exercise(BridgeAppearance.LIGHT, true)

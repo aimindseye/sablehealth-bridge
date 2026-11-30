@@ -145,12 +145,11 @@ class R12PresentationTest {
         compose.onNodeWithTag("appearance-LIGHT").performScrollTo().performClick()
         compose.onNodeWithTag("appearance-DARK").performScrollTo().performClick()
         compose.onNodeWithTag("device-TITAN_2").performScrollTo().performClick()
-        compose.onNodeWithTag("device-P26").performScrollTo().performClick()
-        compose.onNodeWithTag("device-Q25").performScrollTo().performClick()
+        compose.onNodeWithTag("device-S25_ULTRA").performScrollTo().performClick()
         compose.runOnIdle {
             val prefs = compose.activity.getSharedPreferences("r12-test", Context.MODE_PRIVATE)
             val restored = BridgeUiPreferences(prefs)
-            check(restored.device == BridgeDevice.Q25 && restored.appearance == BridgeAppearance.DARK)
+            check(restored.device == BridgeDevice.S25_ULTRA && restored.appearance == BridgeAppearance.DARK)
             check(ui.device == restored.device)
             auto.value = auto.value.copy(busy = true)
         }
