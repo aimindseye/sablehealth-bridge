@@ -8,6 +8,8 @@ internal object R12RenderedFrame {
     private const val SIDE = 720
     private const val TITAN_WIDTH = 1436
     private const val TITAN_HEIGHT = 1440
+    private const val S25_WIDTH = 1080
+    private const val S25_HEIGHT = 2340
     private const val STEP = 3
     private const val DARK_LIMIT = 110
     private const val LIGHT_LIMIT = 175
@@ -42,7 +44,8 @@ internal object R12RenderedFrame {
     }
 
     private fun supported(image: Bitmap): Boolean =
-        (image.width == SIDE && image.height == SIDE) || (image.width == TITAN_WIDTH && image.height == TITAN_HEIGHT)
+        (image.width == S25_WIDTH && image.height == S25_HEIGHT) ||
+            (image.width == TITAN_WIDTH && image.height == TITAN_HEIGHT)
 
     private fun pixel(
         image: Bitmap,
@@ -59,7 +62,8 @@ internal object R12RenderedFrame {
         var light = 0
         for (y in top until bottom step STEP) {
             for (x in 12 until SIDE - 12 step STEP) {
-                val pixel = pixel(image, x, y)
+                val inkHeight = if (image.width == S25_WIDTH) image.width else image.height
+                val pixel = image.getPixel(x * image.width / SIDE, y * inkHeight / SIDE)
                 val value = (Color.red(pixel) * 3 + Color.green(pixel) * 6 + Color.blue(pixel)) / 10
                 if (value < DARK_LIMIT) dark++
                 if (value > LIGHT_LIMIT) light++

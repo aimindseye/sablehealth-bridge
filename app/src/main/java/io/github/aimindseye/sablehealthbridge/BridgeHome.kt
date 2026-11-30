@@ -144,7 +144,7 @@ private fun BridgeHeader(
         Text(
             "Sable Health Bridge",
             style =
-                if (expanded || device == BridgeDevice.TITAN_2 || device == BridgeDevice.P26) {
+                if (expanded || device == BridgeDevice.TITAN_2) {
                     MaterialTheme.typography.titleLarge
                 } else {
                     MaterialTheme.typography.titleMedium
@@ -198,7 +198,7 @@ private fun BridgeTabButton(
         Text(
             tab.label,
             style =
-                if (expanded || device == BridgeDevice.TITAN_2 || device == BridgeDevice.P26) {
+                if (expanded || device == BridgeDevice.TITAN_2) {
                     MaterialTheme.typography.labelMedium
                 } else {
                     MaterialTheme.typography.labelSmall
