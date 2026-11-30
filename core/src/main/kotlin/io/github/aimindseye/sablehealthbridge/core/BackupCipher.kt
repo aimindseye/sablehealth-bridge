@@ -22,7 +22,10 @@ object BackupCipher {
     private const val MIN_PASSWORD = 12
     private const val MAX_PASSWORD = 128
 
-    fun encrypt(plain: ByteArray, password: CharArray): ByteArray {
+    fun encrypt(
+        plain: ByteArray,
+        password: CharArray,
+    ): ByteArray {
         require(plain.size <= MAX_BYTES - MIN_SIZE)
         val random = SecureRandom()
         val salt = ByteArray(SALT_SIZE).also(random::nextBytes)
@@ -31,23 +34,31 @@ object BackupCipher {
         return header + cipher(Cipher.ENCRYPT_MODE, password, header).doFinal(plain)
     }
 
-    fun decrypt(data: ByteArray, password: CharArray): ByteArray {
+    fun decrypt(
+        data: ByteArray,
+        password: CharArray,
+    ): ByteArray {
         require(data.size in MIN_SIZE..MAX_BYTES)
         val header = data.copyOfRange(0, HEADER_SIZE)
         require(header.copyOfRange(0, magic.size).contentEquals(magic))
         return cipher(Cipher.DECRYPT_MODE, password, header).doFinal(data, HEADER_SIZE, data.size - HEADER_SIZE)
     }
 
-    private fun cipher(mode: Int, password: CharArray, header: ByteArray): Cipher {
+    private fun cipher(
+        mode: Int,
+        password: CharArray,
+        header: ByteArray,
+    ): Cipher {
         require(password.size in MIN_PASSWORD..MAX_PASSWORD)
         val salt = header.copyOfRange(magic.size, magic.size + SALT_SIZE)
         val nonce = header.copyOfRange(magic.size + SALT_SIZE, HEADER_SIZE)
         val spec = PBEKeySpec(password, salt, ROUNDS, KEY_BITS)
-        val key = try {
-            SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
-        } finally {
-            spec.clearPassword()
-        }
+        val key =
+            try {
+                SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
+            } finally {
+                spec.clearPassword()
+            }
         return try {
             Cipher.getInstance("AES/GCM/NoPadding").apply {
                 init(mode, SecretKeySpec(key, "AES"), GCMParameterSpec(TAG_BITS, nonce))

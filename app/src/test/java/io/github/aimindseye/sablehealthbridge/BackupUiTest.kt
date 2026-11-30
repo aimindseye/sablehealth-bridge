@@ -28,12 +28,17 @@ class BackupUiTest {
     @Test
     fun passwordAndSelectiveConfirmationAreExplicit() {
         val prefs = compose.activity.getSharedPreferences("backup-ui-test", Context.MODE_PRIVATE)
-        prefs.edit().clear().putString("appearance", "dark").commit()
-        val group = BackupGroup(
-            BackupCategory("ui", "Appearance", "Fixture"),
-            prefs,
-            { key -> if (key == "appearance") backupString { it in setOf("dark", "light") } else null },
-        )
+        prefs
+            .edit()
+            .clear()
+            .putString("appearance", "dark")
+            .commit()
+        val group =
+            BackupGroup(
+                BackupCategory("ui", "Appearance", "Fixture"),
+                prefs,
+                { key -> if (key == "appearance") backupString { it in setOf("dark", "light") } else null },
+            )
         val store = PreferenceBackupStore(listOf(group))
         val session = BackupSession(store)
         val files = BackupFiles(compose.activity.contentResolver, "fixture", store)

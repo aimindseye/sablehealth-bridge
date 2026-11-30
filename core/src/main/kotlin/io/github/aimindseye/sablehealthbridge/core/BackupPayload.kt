@@ -13,7 +13,10 @@ object BackupPayload {
     private const val MAX_VALUE = 8192
     private const val BUFFER_SIZE = 4096
 
-    fun encode(app: String, values: Map<String, String>): ByteArray {
+    fun encode(
+        app: String,
+        values: Map<String, String>,
+    ): ByteArray {
         require(values.size <= MAX_FIELDS)
         val buffer = ByteArrayOutputStream()
         DataOutputStream(buffer).use { output ->
@@ -29,7 +32,10 @@ object BackupPayload {
         return buffer.toByteArray()
     }
 
-    fun decode(app: String, plain: ByteArray): Map<String, String> {
+    fun decode(
+        app: String,
+        plain: ByteArray,
+    ): Map<String, String> {
         require(plain.size <= BackupCipher.MAX_BYTES)
         return DataInputStream(ByteArrayInputStream(plain)).use { input ->
             require(input.readUTF() == app)
@@ -59,7 +65,10 @@ object BackupPayload {
         return result.toByteArray()
     }
 
-    private fun validateField(key: String, value: String) {
+    private fun validateField(
+        key: String,
+        value: String,
+    ) {
         require(key.isNotBlank() && key.length <= MAX_KEY && value.length <= MAX_VALUE)
     }
 }

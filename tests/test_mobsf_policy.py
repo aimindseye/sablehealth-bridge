@@ -31,6 +31,9 @@ class PolicyTests(unittest.TestCase):
         self.assertEqual(retired[0]['locations'][0]['physicalLocation']['region']['snippet']['text'],
                          'key = "changed"')
         rows.remove(retired[0])
+        screenshot = [row for row in rows if row['ruleId'] == 'android_prevent_screenshot']
+        self.assertEqual(len(screenshot), 1)
+        rows.remove(screenshot[0])
         for name in self.baseline['frozen']:
             p = self.root / name
             p.parent.mkdir(parents=True, exist_ok=True)
@@ -104,6 +107,13 @@ class PolicyTests(unittest.TestCase):
 
     def test_retired_finding_rejected(self):
         self.report = copy.deepcopy(self.historical)
+        with self.assertRaises(ValueError):
+            self.verify()
+
+    def test_screenshot_finding_reappearance_rejected(self):
+        screenshot = next(row for row in self.historical['runs'][0]['results']
+                          if row['ruleId'] == 'android_prevent_screenshot')
+        self.report['runs'][0]['results'].append(copy.deepcopy(screenshot))
         with self.assertRaises(ValueError):
             self.verify()
 

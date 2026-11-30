@@ -29,6 +29,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
+private const val BACKUP_INPUT_LIMIT = 128
+
 @Composable
 internal fun BackupScreen(
     session: BackupSession,
@@ -39,21 +41,31 @@ internal fun BackupScreen(
 ) {
     val scope = rememberCoroutineScope()
     BackHandler(enabled = session.busy) {}
-    val save = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("application/octet-stream"),
-    ) { uri ->
-        if (uri == null) session.clearSecrets() else scope.launch {
-            session.transfer(true) { password ->
-                files.export(uri, password)
-                null
+    val save =
+        rememberLauncherForActivityResult(
+            ActivityResultContracts.CreateDocument("application/octet-stream"),
+        ) { uri ->
+            if (uri == null) {
+                session.clearSecrets()
+            } else {
+                scope.launch {
+                    session.transfer(true) { password ->
+                        files.export(uri, password)
+                        null
+                    }
+                }
             }
         }
-    }
-    val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri == null) session.clearSecrets() else scope.launch {
-            session.transfer(false) { password -> files.inspect(uri, password) }
+    val open =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri == null) {
+                session.clearSecrets()
+            } else {
+                scope.launch {
+                    session.transfer(false) { password -> files.inspect(uri, password) }
+                }
+            }
         }
-    }
     DisposableEffect(session) {
         onDispose {
             session.clearSecrets()
@@ -75,13 +87,23 @@ internal fun BackupScreen(
             BackupAction("Back to Settings", !session.busy, close)
         }
     }
+    BackupRestoreDialog(session) { category ->
+        scope.launch { session.restore(category, changed) }
+    }
+}
+
+@Composable
+private fun BackupRestoreDialog(
+    session: BackupSession,
+    restore: (BackupCategory) -> Unit,
+) {
     session.pending?.let { category ->
         AlertDialog(
             onDismissRequest = { session.pending = null },
             title = { Text("Restore ${category.title}?") },
             text = { Text("Replace this category only, including defaults for absent settings. ${category.note}") },
             confirmButton = {
-                TextButton(onClick = { scope.launch { session.restore(category, changed) } }) { Text("Restore") }
+                TextButton(onClick = { restore(category) }) { Text("Restore") }
             },
             dismissButton = { TextButton(onClick = { session.pending = null }) { Text("Cancel") } },
         )
@@ -92,7 +114,7 @@ internal fun BackupScreen(
 private fun BackupPasswordFields(session: BackupSession) {
     OutlinedTextField(
         value = session.password,
-        onValueChange = { session.password = it.take(128) },
+        onValueChange = { session.password = it.take(BACKUP_INPUT_LIMIT) },
         label = { Text("Passphrase (12+ characters)") },
         visualTransformation = PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
@@ -102,7 +124,7 @@ private fun BackupPasswordFields(session: BackupSession) {
     )
     OutlinedTextField(
         value = session.confirmation,
-        onValueChange = { session.confirmation = it.take(128) },
+        onValueChange = { session.confirmation = it.take(BACKUP_INPUT_LIMIT) },
         label = { Text("Confirm passphrase for export") },
         visualTransformation = PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
@@ -124,7 +146,11 @@ private fun BackupCategories(session: BackupSession) {
 }
 
 @Composable
-internal fun BackupAction(label: String, enabled: Boolean = true, action: () -> Unit) {
+internal fun BackupAction(
+    label: String,
+    enabled: Boolean = true,
+    action: () -> Unit,
+) {
     TextButton(onClick = action, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
         Text(label)
     }

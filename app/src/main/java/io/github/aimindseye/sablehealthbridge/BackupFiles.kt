@@ -10,21 +10,28 @@ internal class BackupFiles(
     private val app: String,
     private val store: LocalBackupStore,
 ) {
-    fun export(uri: Uri, password: CharArray) {
+    fun export(
+        uri: Uri,
+        password: CharArray,
+    ) {
         require(uri.scheme == ContentResolver.SCHEME_CONTENT)
         val values = store.snapshot()
         store.validate(values)
         val plain = BackupPayload.encode(app, values)
-        val encrypted = try {
-            BackupCipher.encrypt(plain, password)
-        } finally {
-            plain.fill(0)
-        }
+        val encrypted =
+            try {
+                BackupCipher.encrypt(plain, password)
+            } finally {
+                plain.fill(0)
+            }
         requireNotNull(resolver.openOutputStream(uri, "wt")).use { it.write(encrypted) }
         check(read(uri).contentEquals(encrypted))
     }
 
-    fun inspect(uri: Uri, password: CharArray): Map<String, String> {
+    fun inspect(
+        uri: Uri,
+        password: CharArray,
+    ): Map<String, String> {
         require(uri.scheme == ContentResolver.SCHEME_CONTENT)
         val plain = BackupCipher.decrypt(read(uri), password)
         return try {
@@ -34,6 +41,8 @@ internal class BackupFiles(
         }
     }
 
-    private fun read(uri: Uri): ByteArray =
-        requireNotNull(resolver.openInputStream(uri)).use(BackupPayload::boundedRead)
+    private fun read(uri: Uri): ByteArray {
+        val input = requireNotNull(resolver.openInputStream(uri))
+        return input.use(BackupPayload::boundedRead)
+    }
 }

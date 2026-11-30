@@ -39,9 +39,10 @@ internal class SyncSettings(
             }
         }
 
-    fun interval(): Int = synchronized(settingsLock) {
-        prefs.getInt("minutes", DEFAULT_SYNC_MINUTES).takeIf { it in syncIntervals } ?: DEFAULT_SYNC_MINUTES
-    }
+    fun interval(): Int =
+        synchronized(settingsLock) {
+            prefs.getInt("minutes", DEFAULT_SYNC_MINUTES).takeIf { it in syncIntervals } ?: DEFAULT_SYNC_MINUTES
+        }
 
     fun chooseInterval(minutes: Int) {
         synchronized(settingsLock) {

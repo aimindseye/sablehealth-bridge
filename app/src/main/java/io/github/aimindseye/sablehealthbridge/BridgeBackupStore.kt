@@ -2,6 +2,8 @@ package io.github.aimindseye.sablehealthbridge
 
 import android.content.Context
 
+private const val LEGACY_BACKUP_HISTORY_FIELDS = 5
+
 internal fun bridgeBackupStore(context: Context): LocalBackupStore {
     val ui = context.getSharedPreferences("sbr_ui", Context.MODE_PRIVATE)
     val sync = syncPreferences(context)
@@ -43,10 +45,11 @@ private fun validBackupHistory(value: String): Boolean {
     if (value.isEmpty()) return true
     val lines = value.lines()
     val reports = parseSyncHistory(value)
-    return lines.size == reports.size && lines.zip(reports).all { (line, report) ->
-        val canonical = appendSyncHistory(emptyList(), report)
-        line == canonical || line == canonical.split('|').take(5).joinToString("|")
-    }
+    return lines.size == reports.size &&
+        lines.zip(reports).all { (line, report) ->
+            val canonical = appendSyncHistory(emptyList(), report)
+            line == canonical || line == canonical.split('|').take(LEGACY_BACKUP_HISTORY_FIELDS).joinToString("|")
+        }
 }
 
 private fun bridgeAppearanceField(key: String): BackupField? =

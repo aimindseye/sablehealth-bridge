@@ -11,10 +11,12 @@ internal class BackupGroup(
     private val beforeRestore: () -> Unit = {},
 ) {
     fun capture(): Map<String, String> =
-        prefs.all.mapNotNull { (key, value) ->
-            val rule = field(key)
-            if (rule != null && value != null) key to backupText(value, rule.kind) else null
-        }.toMap().also(::validate)
+        prefs.all
+            .mapNotNull { (key, value) ->
+                val rule = field(key)
+                if (rule != null && value != null) key to backupText(value, rule.kind) else null
+            }.toMap()
+            .also(::validate)
 
     fun validate(values: Map<String, String>) {
         values.forEach { (key, value) ->
@@ -28,7 +30,9 @@ internal class BackupGroup(
         validate(values)
         beforeRestore()
         val editor = prefs.edit()
-        prefs.all.keys.filter { field(it) != null }.forEach { editor.remove(it) }
+        prefs.all.keys
+            .filter { field(it) != null }
+            .forEach { editor.remove(it) }
         values.forEach { (key, value) -> editor.putBackupField(key, value, requireNotNull(field(key)).kind) }
         check(editor.commit())
     }
@@ -40,12 +44,14 @@ internal class PreferenceBackupStore(
 ) : LocalBackupStore {
     override val categories = groups.map { it.category }
 
-    override fun snapshot(): Map<String, String> = synchronized(lock) {
-        groups.flatMap { group ->
-            val prefix = group.category.id + "/"
-            listOf(prefix to "1") + group.capture().map { (key, value) -> prefix + key to value }
-        }.toMap()
-    }
+    override fun snapshot(): Map<String, String> =
+        synchronized(lock) {
+            groups
+                .flatMap { group ->
+                    val prefix = group.category.id + "/"
+                    listOf(prefix to "1") + group.capture().map { (key, value) -> prefix + key to value }
+                }.toMap()
+        }
 
     override fun validate(values: Map<String, String>) {
         require(values.keys.all { '/' in it })
@@ -57,12 +63,18 @@ internal class PreferenceBackupStore(
         }
     }
 
-    override fun restore(category: String, values: Map<String, String>) = synchronized(lock) {
+    override fun restore(
+        category: String,
+        values: Map<String, String>,
+    ) = synchronized(lock) {
         validate(values)
         groups.single { it.category.id == category }.restore(entries(category, values))
     }
 
-    private fun entries(category: String, values: Map<String, String>): Map<String, String> {
+    private fun entries(
+        category: String,
+        values: Map<String, String>,
+    ): Map<String, String> {
         val prefix = "$category/"
         return values.filterKeys { it.startsWith(prefix) && it != prefix }.mapKeys { it.key.removePrefix(prefix) }
     }

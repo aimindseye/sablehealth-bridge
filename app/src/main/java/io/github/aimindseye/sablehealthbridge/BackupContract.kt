@@ -9,7 +9,11 @@ internal data class BackupField(
     val accepts: (String) -> Boolean,
 )
 
-internal data class BackupCategory(val id: String, val title: String, val note: String)
+internal data class BackupCategory(
+    val id: String,
+    val title: String,
+    val note: String,
+)
 
 internal interface LocalBackupStore {
     val categories: List<BackupCategory>
@@ -18,10 +22,16 @@ internal interface LocalBackupStore {
 
     fun validate(values: Map<String, String>)
 
-    fun restore(category: String, values: Map<String, String>)
+    fun restore(
+        category: String,
+        values: Map<String, String>,
+    )
 }
 
-internal fun backupText(value: Any, kind: BackupKind): String =
+internal fun backupText(
+    value: Any,
+    kind: BackupKind,
+): String =
     when (kind) {
         BackupKind.STRING -> value as String
         BackupKind.INTEGER -> (value as Int).toString()
@@ -29,7 +39,11 @@ internal fun backupText(value: Any, kind: BackupKind): String =
         BackupKind.STRING_SET -> (value as Set<*>).map { it as String }.sorted().joinToString("\n")
     }
 
-internal fun SharedPreferences.Editor.putBackupField(key: String, value: String, kind: BackupKind) {
+internal fun SharedPreferences.Editor.putBackupField(
+    key: String,
+    value: String,
+    kind: BackupKind,
+) {
     when (kind) {
         BackupKind.STRING -> putString(key, value)
         BackupKind.INTEGER -> putInt(key, value.toInt())

@@ -4,9 +4,10 @@ import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
+import java.util.UUID
 
 class BackupCoreTest {
-    private val password = "synthetic test passphrase".toCharArray()
+    private val password = UUID.randomUUID().toString().toCharArray()
     private val app = "test.app"
     private val values = mapOf("ui/" to "1", "ui/appearance" to "dark", "sources/scope" to "a.b\nc.d")
 

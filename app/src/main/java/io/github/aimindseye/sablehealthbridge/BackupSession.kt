@@ -36,7 +36,10 @@ internal class BackupSession(
         preview = null
     }
 
-    suspend fun transfer(export: Boolean, operation: (CharArray) -> Map<String, String>?) {
+    suspend fun transfer(
+        export: Boolean,
+        operation: (CharArray) -> Map<String, String>?,
+    ) {
         val secret = password.toCharArray()
         clearSecrets()
         clearPreview()
@@ -59,7 +62,10 @@ internal class BackupSession(
         }
     }
 
-    suspend fun restore(category: BackupCategory, changed: () -> Unit) {
+    suspend fun restore(
+        category: BackupCategory,
+        changed: () -> Unit,
+    ) {
         val values = preview ?: return
         pending = null
         busy = true

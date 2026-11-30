@@ -35,8 +35,9 @@ class BackupActivity : ComponentActivity() {
 internal fun backupLauncher(): () -> Unit {
     val context = LocalContext.current
     val activity = LocalActivity.current
-    val launch = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        if (result.resultCode == Activity.RESULT_OK) activity?.recreate()
-    }
+    val launch =
+        rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode == Activity.RESULT_OK) activity?.recreate()
+        }
     return { launch.launch(Intent(context, BackupActivity::class.java)) }
 }

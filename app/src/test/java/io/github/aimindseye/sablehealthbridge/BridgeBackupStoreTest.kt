@@ -1,6 +1,7 @@
 package io.github.aimindseye.sablehealthbridge
 
 import android.content.Context
+import android.content.SharedPreferences
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -16,17 +17,22 @@ class BridgeBackupStoreTest {
     fun consentAndSecretsNeverTransfer() {
         val ui = context.getSharedPreferences("sbr_ui", Context.MODE_PRIVATE)
         val prefs = syncPreferences(context)
-        ui.edit().clear().putString("appearance", "DARK").putString("device", "TITAN_2")
-            .putBoolean("setup_seen", true).commit()
-        prefs.edit().clear().putString("generation", "old-generation").putString("salt", "salt")
-            .putString("binding", "binding").putInt("minutes", 60).putString("status", "READY")
-            .putString("history", "COMPLETE|123|1|2|0").putBoolean("initial_complete", true).commit()
+        seedSettings(ui, prefs)
         val store = bridgeBackupStore(context)
         val data = store.snapshot()
-        check(data.keys == setOf(
-            "ui/", "ui/appearance", "device/", "device/device",
-            "sync/", "sync/minutes", "history/", "history/history",
-        ))
+        check(
+            data.keys ==
+                setOf(
+                    "ui/",
+                    "ui/appearance",
+                    "device/",
+                    "device/device",
+                    "sync/",
+                    "sync/minutes",
+                    "history/",
+                    "history/history",
+                ),
+        )
         check(runCatching { store.restore("sync", data) }.isFailure)
         check(runCatching { store.restore("history", data) }.isFailure)
         prefs.edit().clear().commit()
@@ -43,5 +49,29 @@ class BridgeBackupStoreTest {
             "history/history" to "bad",
             "sync/binding" to "forbidden",
         ).forEach { invalid -> check(runCatching { store.validate(data + invalid) }.isFailure) }
+    }
+
+    private fun seedSettings(
+        ui: SharedPreferences,
+        prefs: SharedPreferences,
+    ) {
+        ui
+            .edit()
+            .clear()
+            .putString("appearance", "DARK")
+            .putString("device", "TITAN_2")
+            .putBoolean("setup_seen", true)
+            .commit()
+        prefs
+            .edit()
+            .clear()
+            .putString("generation", "old-generation")
+            .putString("salt", "salt")
+            .putString("binding", "binding")
+            .putInt("minutes", 60)
+            .putString("status", "READY")
+            .putString("history", "COMPLETE|123|1|2|0")
+            .putBoolean("initial_complete", true)
+            .commit()
     }
 }
