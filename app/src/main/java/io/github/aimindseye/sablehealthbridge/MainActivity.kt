@@ -110,13 +110,13 @@ class MainActivity : ComponentActivity() {
         ScreenActions(
             controller::authorize,
             controller::requestHealth,
-            controller::preview,
+            { controller.preview() },
             controller::applyPreview,
             { controller.forget() },
             about = { startActivity(Intent(this, PrivacyActivity::class.java)) },
             previous = { controller.selectRelative(-1) },
             next = { controller.selectRelative(1) },
-            provenance = controller::inspectProvenance,
+            provenance = { controller.preview(provenance = true) },
             devices = { startActivity(Intent(this, RingProbeActivity::class.java)) },
         )
 

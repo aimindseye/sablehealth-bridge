@@ -5,35 +5,62 @@ import java.net.URLEncoder
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 
-internal enum class ProvenanceRoute(val suffix: String, val family: String?) {
-    ORIGINAL("", null),
-    GOOGLE_WEARABLES(":reconcile", "google-wearables"),
-    GOOGLE_SOURCES(":reconcile", "google-sources"),
-    ALL_SOURCES(":reconcile", "all-sources"),
-}
-
 private const val PROVENANCE_BASE = "https://health.googleapis.com/v4/users/me/dataTypes/sleep/dataPoints"
 private const val PROVENANCE_DAYS = 7L
 private const val PROVENANCE_PAGE_LIMIT = 4
 private const val PROVENANCE_PAGE_SIZE = 25
 private const val PROVENANCE_CURSOR_LIMIT = 8192
 
-internal fun provenanceUrl(route: ProvenanceRoute, now: Instant, cursor: String): String {
+internal fun provenanceUrl(
+    route: ProvenanceRoute,
+    now: Instant,
+    cursor: String,
+): String {
     val from = now.minus(PROVENANCE_DAYS, ChronoUnit.DAYS)
-    val params = mutableMapOf(
-        "filter" to "sleep.interval.end_time >= \"$from\" AND sleep.interval.end_time < \"$now\"",
-        "pageSize" to PROVENANCE_PAGE_SIZE.toString(),
-    )
+    val params =
+        mutableMapOf(
+            "filter" to "sleep.interval.end_time >= \"$from\" AND sleep.interval.end_time < \"$now\"",
+            "pageSize" to PROVENANCE_PAGE_SIZE.toString(),
+        )
     route.family?.let { params["dataSourceFamily"] = "users/me/dataSourceFamilies/$it" }
     if (cursor.isNotEmpty()) params["pageToken"] = cursor
-    return PROVENANCE_BASE + route.suffix + "?" + params.entries.joinToString("&") {
-        (key, value) -> "$key=${URLEncoder.encode(value, "UTF-8")}"
-    }
+    return PROVENANCE_BASE + route.suffix + "?" +
+        params.entries.joinToString("&") { (key, value) ->
+            "$key=${URLEncoder.encode(value, "UTF-8")}"
+        }
 }
 
-private val platforms = setOf("FITBIT", "HEALTH_CONNECT", "HEALTH_KIT", "FIT", "FITBIT_WEB_API", "NEST", "GOOGLE_WEB_API", "GOOGLE_PARTNER_INTEGRATION")
-private val factors = setOf("FITNESS_BAND", "WATCH", "PHONE", "RING", "CHEST_STRAP", "SCALE", "TABLET", "HEAD_MOUNTED", "SMART_DISPLAY")
-private val methods = setOf("MANUAL", "PASSIVELY_MEASURED", "ACTIVELY_MEASURED", "DERIVED", "UNKNOWN")
+private val platforms =
+    setOf(
+        "FITBIT",
+        "HEALTH_CONNECT",
+        "HEALTH_KIT",
+        "FIT",
+        "FITBIT_WEB_API",
+        "NEST",
+        "GOOGLE_WEB_API",
+        "GOOGLE_PARTNER_INTEGRATION",
+    )
+private val factors =
+    setOf(
+        "FITNESS_BAND",
+        "WATCH",
+        "PHONE",
+        "RING",
+        "CHEST_STRAP",
+        "SCALE",
+        "TABLET",
+        "HEAD_MOUNTED",
+        "SMART_DISPLAY",
+    )
+private val methods =
+    setOf(
+        "MANUAL",
+        "PASSIVELY_MEASURED",
+        "ACTIVELY_MEASURED",
+        "DERIVED",
+        "UNKNOWN",
+    )
 
 internal fun provenanceLabel(point: JSONObject): String {
     val source = point.optJSONObject("dataSource")
@@ -47,7 +74,11 @@ internal fun provenanceLabel(point: JSONObject): String {
     return "platform=$platform app=$writer device=$name type=$type method=$method"
 }
 
-internal fun provenanceRouteReport(route: ProvenanceRoute, now: Instant, fetch: (String) -> JSONObject): String {
+internal fun provenanceRouteReport(
+    route: ProvenanceRoute,
+    now: Instant,
+    fetch: (String) -> JSONObject,
+): String {
     val labels = sortedSetOf<String>()
     val seen = mutableSetOf<String>()
     var cursor = ""
@@ -67,10 +98,16 @@ internal fun provenanceRouteReport(route: ProvenanceRoute, now: Instant, fetch: 
     return report(route, "PARTIAL", labels)
 }
 
-private fun report(route: ProvenanceRoute, status: String, labels: Set<String>): String =
-    "${route.name}: $status\n" + labels.joinToString("\n").ifEmpty { "NO_RECORDS" }
+private fun report(
+    route: ProvenanceRoute,
+    status: String,
+    labels: Set<String>,
+): String = "${route.name}: $status\n" + labels.joinToString("\n").ifEmpty { "NO_RECORDS" }
 
-internal fun googleProvenance(now: Instant, fetch: (String) -> JSONObject): String =
+internal fun googleProvenance(
+    now: Instant,
+    fetch: (String) -> JSONObject,
+): String =
     ProvenanceRoute.entries.joinToString("\n\n") { route ->
         try {
             provenanceRouteReport(route, now, fetch)

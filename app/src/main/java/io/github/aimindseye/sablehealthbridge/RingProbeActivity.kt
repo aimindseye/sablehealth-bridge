@@ -49,9 +49,10 @@ class RingProbeActivity : ComponentActivity() {
     private var callback: ScanCallback? = null
     private var gatt: BluetoothGatt? = null
     private val manager get() = getSystemService(BluetoothManager::class.java)
-    private val permission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        status = if (granted()) "PERMISSIONS_GRANTED" else "PERMISSIONS_DENIED"
-    }
+    private val permission =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+            status = if (granted()) "PERMISSIONS_GRANTED" else "PERMISSIONS_DENIED"
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -66,7 +67,11 @@ class RingProbeActivity : ComponentActivity() {
                         Text("COLMI R02 · Device probe", style = MaterialTheme.typography.titleLarge)
                         Text("Pause Gadgetbridge ring synchronization first. No firmware, pairing or history changes.")
                         Text("Ring probe: $status")
-                        Button(onClick = ::scan, enabled = !scanning && !connecting, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Button(
+                            onClick = ::scan,
+                            enabled = !scanning && !connecting,
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        ) {
                             Text("Find R02_F103")
                         }
                         Button(
@@ -81,9 +86,10 @@ class RingProbeActivity : ComponentActivity() {
         }
     }
 
-    private fun granted(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-        checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED &&
-        checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
+    private fun granted(): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED &&
+            checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
 
     @SuppressLint("MissingPermission") // checked before each entry; revocation handled as a failed probe
     private fun scan() {
@@ -95,30 +101,39 @@ class RingProbeActivity : ComponentActivity() {
             permission.launch(arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT))
             return
         }
+        startScan()
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun startScan() {
         stopProbe()
         val found = linkedSetOf<BluetoothDevice>()
-        val receiver = object : ScanCallback() {
-            override fun onScanResult(callbackType: Int, result: ScanResult) {
-                runOnUiThread {
-                    if (callback === this && result.scanRecord?.deviceName == RingContract.ADVERTISED_NAME) {
-                        found.add(result.device)
-                        if (found.size > 1) {
+        val receiver =
+            object : ScanCallback() {
+                override fun onScanResult(
+                    callbackType: Int,
+                    result: ScanResult,
+                ) {
+                    runOnUiThread {
+                        if (callback === this && result.scanRecord?.deviceName == RingContract.ADVERTISED_NAME) {
+                            found.add(result.device)
+                            if (found.size > 1) {
+                                stopScan()
+                                status = "AMBIGUOUS_RING"
+                            }
+                        }
+                    }
+                }
+
+                override fun onScanFailed(errorCode: Int) {
+                    runOnUiThread {
+                        if (callback === this) {
                             stopScan()
-                            status = "AMBIGUOUS_RING"
+                            status = "SCAN_FAILED"
                         }
                     }
                 }
             }
-
-            override fun onScanFailed(errorCode: Int) {
-                runOnUiThread {
-                    if (callback === this) {
-                        stopScan()
-                        status = "SCAN_FAILED"
-                    }
-                }
-            }
-        }
         try {
             val scanner = manager?.adapter?.bluetoothLeScanner
             if (scanner == null) {
@@ -165,40 +180,63 @@ class RingProbeActivity : ComponentActivity() {
         candidate = null
         connecting = true
         status = "CONNECTING"
-        val receiver = object : BluetoothGattCallback() {
-            override fun onConnectionStateChange(connection: BluetoothGatt, result: Int, state: Int) {
-                runOnUiThread {
-                    if (gatt === connection) {
-                        if (result == BluetoothGatt.GATT_SUCCESS && state == BluetoothProfile.STATE_CONNECTED) {
-                            if (!runCatching { connection.discoverServices() }.getOrDefault(false)) complete("DISCOVERY_FAILED")
-                        } else {
-                            complete("CONNECTION_FAILED")
+        val receiver =
+            object : BluetoothGattCallback() {
+                override fun onConnectionStateChange(
+                    connection: BluetoothGatt,
+                    result: Int,
+                    state: Int,
+                ) {
+                    runOnUiThread {
+                        if (gatt === connection) {
+                            if (result == BluetoothGatt.GATT_SUCCESS && state == BluetoothProfile.STATE_CONNECTED) {
+                                if (!runCatching { connection.discoverServices() }.getOrDefault(false)) {
+                                    complete("DISCOVERY_FAILED")
+                                }
+                            } else {
+                                complete("CONNECTION_FAILED")
+                            }
+                        }
+                    }
+                }
+
+                override fun onServicesDiscovered(
+                    connection: BluetoothGatt,
+                    result: Int,
+                ) {
+                    runOnUiThread {
+                        if (gatt === connection) {
+                            val service = connection.getService(RingContract.service)
+                            val write = service?.getCharacteristic(RingContract.command)?.properties ?: 0
+                            val notify = service?.getCharacteristic(RingContract.notify)?.properties ?: 0
+                            val compatible =
+                                RingContract.compatible(
+                                    service != null,
+                                    write and
+                                        (
+                                            BluetoothGattCharacteristic.PROPERTY_WRITE or
+                                                BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE
+                                        ) != 0,
+                                    notify and BluetoothGattCharacteristic.PROPERTY_NOTIFY != 0,
+                                )
+                            complete(
+                                if (result == BluetoothGatt.GATT_SUCCESS && compatible) {
+                                    "GATT_CONTRACT_MATCH"
+                                } else {
+                                    "GATT_CONTRACT_UNVERIFIED"
+                                },
+                            )
                         }
                     }
                 }
             }
-
-            override fun onServicesDiscovered(connection: BluetoothGatt, result: Int) {
-                runOnUiThread {
-                    if (gatt === connection) {
-                        val service = connection.getService(RingContract.service)
-                        val write = service?.getCharacteristic(RingContract.command)?.properties ?: 0
-                        val notify = service?.getCharacteristic(RingContract.notify)?.properties ?: 0
-                        val compatible = RingContract.compatible(
-                            service != null,
-                            write and (BluetoothGattCharacteristic.PROPERTY_WRITE or BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE) != 0,
-                            notify and BluetoothGattCharacteristic.PROPERTY_NOTIFY != 0,
-                        )
-                        complete(if (result == BluetoothGatt.GATT_SUCCESS && compatible) "GATT_CONTRACT_MATCH" else "GATT_CONTRACT_UNVERIFIED")
-                    }
-                }
-            }
-        }
         try {
             gatt = device.connectGatt(this, false, receiver, BluetoothDevice.TRANSPORT_LE)
             if (gatt == null) complete("CONNECTION_FAILED")
             val active = gatt
-            handler.postDelayed({ if (active != null && gatt === active) complete("CONNECTION_TIMEOUT") }, CONNECT_MILLIS)
+            handler.postDelayed({
+                if (active != null && gatt === active) complete("CONNECTION_TIMEOUT")
+            }, CONNECT_MILLIS)
         } catch (_: RuntimeException) {
             complete("CONNECTION_FAILED")
         }

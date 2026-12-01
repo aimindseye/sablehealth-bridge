@@ -59,8 +59,14 @@ internal fun fetchIdentity(
     open: (String) -> HttpURLConnection = ::openGoogleConnection,
 ): JSONObject = fetchGoogle(IDENTITY_ENDPOINT, token, open)
 
-internal fun fetchProvenancePage(url: String, token: String): JSONObject {
-    require(url.startsWith("https://health.googleapis.com/v4/users/me/dataTypes/sleep/dataPoints?") || url.startsWith("$ENDPOINT?"))
+internal fun fetchProvenancePage(
+    url: String,
+    token: String,
+): JSONObject {
+    require(
+        url.startsWith("https://health.googleapis.com/v4/users/me/dataTypes/sleep/dataPoints?") ||
+            url.startsWith("$ENDPOINT?"),
+    )
     return fetchGoogle(url, token, ::openGoogleConnection)
 }
 

@@ -9,6 +9,9 @@ internal object RingContract {
     val command: UUID = UUID.fromString("6e400002-b5a3-f393-e0a9-e50e24dcca9e")
     val notify: UUID = UUID.fromString("6e400003-b5a3-f393-e0a9-e50e24dcca9e")
 
-    fun compatible(foundService: Boolean, writable: Boolean, notifiable: Boolean): Boolean =
-        foundService && writable && notifiable
+    fun compatible(
+        foundService: Boolean,
+        writable: Boolean,
+        notifiable: Boolean,
+    ): Boolean = foundService && writable && notifiable
 }
