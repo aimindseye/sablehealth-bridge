@@ -135,7 +135,7 @@ class RingProbeActivity : ComponentActivity() {
                 }
             }
         try {
-            val scanner = manager?.adapter?.bluetoothLeScanner
+            val scanner = manager?.adapter?.takeIf { it.isEnabled }?.bluetoothLeScanner
             if (scanner == null) {
                 status = "BLUETOOTH_UNAVAILABLE"
                 return
