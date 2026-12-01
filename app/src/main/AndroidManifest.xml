@@ -8,6 +8,7 @@
         android:usesCleartextTraffic="false" android:theme="@style/BridgeTheme"
         android:fullBackupContent="false" android:dataExtractionRules="@xml/bridge_data_extraction_rules"
         android:icon="@drawable/ic_bridge_launcher">
+        <activity android:name=".BackupActivity" android:exported="false" />
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

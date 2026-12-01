@@ -146,6 +146,7 @@ internal fun BridgeSettings(
             }
         }
     }
+    BackupAction("Backup & restore", action = backupLauncher())
     TextButton(onClick = setup, modifier = Modifier.heightIn(min = 48.dp).testTag("r12-setup")) {
         Text("Setup wizard")
     }

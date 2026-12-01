@@ -6,7 +6,7 @@
   "version": "0.4.5",
   "scope": "SOURCE_CI_RATCHET_ONLY_RELEASE_HOLD",
   "frozen": {
-    "app/src/main/AndroidManifest.xml": "8e5fb1f3fc1035c9280ddc1da31e631770ec6afe362e12e2f6430414fb980bc5",
+    "app/src/main/AndroidManifest.xml": "e2da2fc2efdce151b8a621dff1899e7536365495a4389ba7e594b2571848cbb3",
     "app/src/test/java/io/github/aimindseye/sablehealthbridge/BridgeControllerTest.kt": "d6b7109cc1312f5b1e182ffee0ccb841cdded4512073246effa957b0c5bba04a"
   },
   "findings": [
@@ -183,40 +183,6 @@
     {
       "result": {
         "message": {
-          "text": "This app does not have capabilities to prevent against Screenshots from Recent Task History/ Now On Tap etc."
-        },
-        "level": "note",
-        "locations": [
-          {
-            "physicalLocation": {
-              "region": {
-                "snippet": {
-                  "text": "Missing Best Practice"
-                },
-                "endColumn": 1,
-                "endLine": 1,
-                "startColumn": 1,
-                "startLine": 1
-              },
-              "artifactLocation": {
-                "uri": "."
-              }
-            }
-          }
-        ],
-        "properties": {
-          "owasp-mobile": "M2: Insecure Data Storage",
-          "masvs": "MSTG-STORAGE-9",
-          "cwe": "CWE-200: Information Exposure",
-          "reference": "https://github.com/MobSF/owasp-mstg/blob/master/Document/0x05d-Testing-Data-Storage.md#finding-sensitive-information-in-auto-generated-screenshots-mstg-storage-9"
-        },
-        "ruleId": "android_prevent_screenshot"
-      },
-      "review": "Open privacy enhancement; not release-approved."
-    },
-    {
-      "result": {
-        "message": {
           "text": "This app does not use TLS/SSL certificate or public key pinning to detect or prevent MITM attacks in secure communication channel."
         },
         "level": "note",
@@ -259,5 +225,13 @@
     "added_test_fixture_findings": 2,
     "expected_findings_after_correction": 7,
     "review": "Retire the original synthetic key exception and resolve both new synthetic test key findings by deriving test identities. The manifest pin and all seven other finding fingerprints remain unchanged; no new exception or rule suppression. Fresh exact scan required."
+  },
+  "m32_review": {
+    "candidate": "2b6e8bda317d0bbc0ae4e36f410b75803cd409a4",
+    "artifact": 15431053402,
+    "artifact_sha256": "c2985c5e53e117f18b9e9e567d2e9442512c5889ad5b7f11bf282d281e02ed83",
+    "retired_rule": "android_prevent_screenshot",
+    "previous_manifest_sha256": "8e5fb1f3fc1035c9280ddc1da31e631770ec6afe362e12e2f6430414fb980bc5",
+    "review": "Only the nonexported BackupActivity was added. FLAG_SECURE protects the backup activity; the scanner no longer emits the global screenshot note, which does not establish app-wide protection. Six remaining exact findings are unchanged; five synthetic fixture warnings must be eliminated in fresh CI. No new exception, gate or release approval."
   }
 }

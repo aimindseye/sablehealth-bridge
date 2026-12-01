@@ -10,7 +10,7 @@ internal const val DEFAULT_SYNC_MINUTES = 30
 private const val MIN_SYNC_MINUTES = 15
 private const val MAX_SYNC_MINUTES = 60
 internal val syncIntervals = listOf(MIN_SYNC_MINUTES, DEFAULT_SYNC_MINUTES, MAX_SYNC_MINUTES)
-private val settingsLock = Any()
+internal val settingsLock = Any()
 
 internal fun syncPreferences(ctx: Context): SharedPreferences = ctx.getSharedPreferences(SYNC_PREFERENCES, MODE_PRIVATE)
 
@@ -38,6 +38,18 @@ internal class SyncSettings(
                 )
             }
         }
+
+    fun interval(): Int =
+        synchronized(settingsLock) {
+            prefs.getInt("minutes", DEFAULT_SYNC_MINUTES).takeIf { it in syncIntervals } ?: DEFAULT_SYNC_MINUTES
+        }
+
+    fun chooseInterval(minutes: Int) {
+        synchronized(settingsLock) {
+            require(minutes in syncIntervals && !prefs.contains("generation"))
+            check(prefs.edit().putInt("minutes", minutes).commit())
+        }
+    }
 
     fun salt(): String = prefs.getString("salt", null) ?: UUID.randomUUID().toString()
 

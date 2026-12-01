@@ -46,7 +46,9 @@ internal class SyncCoordinator(
 
     fun chooseInterval(minutes: Int) {
         if (!state.enabled && !state.busy && minutes in syncIntervals) {
-            state = state.copy(minutes = minutes)
+            runCatching { settings.chooseInterval(minutes) }
+                .onSuccess { state = state.copy(minutes = minutes) }
+                .onFailure { fail(SyncStatus.FAILED) }
         }
     }
 
@@ -136,7 +138,7 @@ internal class SyncCoordinator(
         state =
             state.copy(
                 enabled = consent != null,
-                minutes = consent?.minutes ?: state.minutes,
+                minutes = consent?.minutes ?: settings.interval(),
                 report = settings.report(),
                 history = settings.history(),
             )
