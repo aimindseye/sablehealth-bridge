@@ -8,13 +8,35 @@ manifest = ET.parse(root / 'app/src/main/AndroidManifest.xml').getroot()
 ns = '{http://schemas.android.com/apk/res/android}'
 expected = {'android.permission.INTERNET', 'android.permission.health.READ_SLEEP',
             'android.permission.health.WRITE_SLEEP', 'android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND'}
+# M3.4A: only foreground BLE scanning and connecting; no location permission.
+expected.update({'android.permission.BLUETOOTH_SCAN', 'android.permission.BLUETOOTH_CONNECT'})
 actual = [node.attrib[ns + 'name'] for node in manifest.findall('uses-permission')]
 assert set(actual) == expected and len(actual) == len(expected)
+scan = [node for node in manifest.findall('uses-permission')
+        if node.get(ns + 'name') == 'android.permission.BLUETOOTH_SCAN']
+assert len(scan) == 1 and scan[0].attrib == {
+    ns + 'name': 'android.permission.BLUETOOTH_SCAN',
+    ns + 'usesPermissionFlags': 'neverForLocation',
+}
+connect = [node for node in manifest.findall('uses-permission')
+           if node.get(ns + 'name') == 'android.permission.BLUETOOTH_CONNECT']
+assert len(connect) == 1 and connect[0].attrib == {ns + 'name': 'android.permission.BLUETOOTH_CONNECT'}
+features = [node for node in manifest.findall('uses-feature')
+            if node.get(ns + 'name') == 'android.hardware.bluetooth_le']
+assert len(features) == 1 and features[0].get(ns + 'required') == 'false'
 application = manifest.find('application')
+ring = [node for node in application.findall('activity')
+        if node.get(ns + 'name') == '.RingProbeActivity']
+assert len(ring) == 1 and ring[0].get(ns + 'exported') == 'false'
+assert ring[0].find('intent-filter') is None
 assert application.attrib[ns + 'allowBackup'] == 'false'
 assert application.attrib[ns + 'usesCleartextTraffic'] == 'false'
 assert application.find('service') is None and application.find('receiver') is None
 source = root / 'app/src/main/java/io/github/aimindseye/sablehealthbridge'
+ring_source = (source / 'RingProbeActivity.kt').read_text()
+for forbidden in ('writeCharacteristic(', 'writeDescriptor(', 'createBond(',
+                  'insertRecords(', 'updateRecords(', 'deleteRecords(', 'setCharacteristicNotification('):
+    assert forbidden not in ring_source, f'Unexpected ring probe operation: {forbidden}'
 api = (source / 'SleepApi.kt').read_text()
 assert 'requestMethod = "GET"' in api and 'instanceFollowRedirects = false' in api
 assert 'https://health.googleapis.com/v4/users/me/dataTypes/sleep/dataPoints:reconcile' in api
