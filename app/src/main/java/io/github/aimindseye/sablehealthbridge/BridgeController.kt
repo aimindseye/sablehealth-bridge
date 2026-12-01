@@ -15,6 +15,8 @@ internal interface BridgeServices {
 
     fun requestPermissions()
 
+    suspend fun provenance(access: String): String = "Diagnostic unavailable"
+
     suspend fun batch(access: String): SleepBatch
 
     suspend fun inspect(session: SleepSession): Decision
@@ -113,19 +115,12 @@ internal class BridgeController(
             )
     }
 
-    fun preview() {
+    fun preview(provenance: Boolean = false) {
         if (screen.busy) return
-        val access = token
-        if (access == null && boundPreview == null) return operations.fail("Connect Google Health first")
-        operations.clearBatch()
-        operations.execute("Reading recent sleep sessions…") {
-            val batch =
-                if (access != null) {
-                    services.batch(access)
-                } else {
-                    boundPreview?.invoke() ?: throw Hold("Connect Google Health first")
-                }
-            operations.showBatch(batch, access == null, services)
+        if (provenance) {
+            operations.inspectProvenance(token, services)
+        } else {
+            operations.previewSleep(token, boundPreview, services)
         }
     }
 

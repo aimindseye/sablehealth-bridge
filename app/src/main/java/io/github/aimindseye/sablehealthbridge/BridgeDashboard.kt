@@ -95,6 +95,14 @@ internal fun BridgeSources(
     } else {
         SchemaDiagnostics(manual.diagnostics)
     }
+    TextButton(
+        onClick = actions.provenance,
+        enabled = manual.connected && !manual.busy,
+        modifier = Modifier.heightIn(min = 48.dp).testTag("m34a-provenance"),
+    ) { Text("Inspect Google provenance") }
+    TextButton(onClick = actions.devices, modifier = Modifier.heightIn(min = 48.dp).testTag("m34a-devices")) {
+        Text("Devices · COLMI R02 probe")
+    }
     TextButton(onClick = actions.about, modifier = Modifier.heightIn(min = 48.dp)) { Text("Privacy & about") }
 }
 

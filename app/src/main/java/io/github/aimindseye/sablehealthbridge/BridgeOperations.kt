@@ -36,6 +36,35 @@ internal class BridgeOperations(
         }
     }
 
+    fun previewSleep(
+        access: String?,
+        boundPreview: (suspend () -> SleepBatch?)?,
+        services: BridgeServices,
+    ) {
+        if (access == null && boundPreview == null) return fail("Connect Google Health first")
+        clearBatch()
+        execute("Reading recent sleep sessions…") {
+            val batch =
+                if (access != null) {
+                    services.batch(access)
+                } else {
+                    boundPreview?.invoke() ?: throw Hold("Connect Google Health first")
+                }
+            showBatch(batch, access == null, services)
+        }
+    }
+
+    fun inspectProvenance(
+        token: String?,
+        services: BridgeServices,
+    ) {
+        val access = token ?: return fail("Connect manually to inspect Google provenance")
+        clearBatch()
+        execute("Reading source metadata…") {
+            screen = screen.copy(diagnostics = services.provenance(access), message = "Source metadata only; no import")
+        }
+    }
+
     fun clearBatch() {
         sessions = emptyList()
         screen = screen.copy(sessionCount = 0, sessionIndex = 0, heldCount = 0, diagnostics = "", boundReadOnly = false)

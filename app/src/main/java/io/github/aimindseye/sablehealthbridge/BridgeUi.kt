@@ -89,6 +89,8 @@ internal data class ScreenActions(
     val about: () -> Unit,
     val previous: () -> Unit = {},
     val next: () -> Unit = {},
+    val provenance: () -> Unit = {},
+    val devices: () -> Unit = {},
 )
 
 @Composable

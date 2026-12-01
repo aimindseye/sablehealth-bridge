@@ -49,6 +49,8 @@ class R12PresentationTest {
                         { calls.add("apply") },
                         { calls.add("forget") },
                         { calls.add("about") },
+                        provenance = { calls.add("provenance") },
+                        devices = { calls.add("devices") },
                     ),
                     SyncActions({ calls.add("enable") }, { calls.add("disable") }, { calls.add("now") }, {}),
                     ui,
@@ -159,6 +161,32 @@ class R12PresentationTest {
         compose.onNodeWithTag("r12-tab-SOURCES").performClick()
         compose.onNodeWithText("Preview sleep to obtain a sanitized API report.").assertIsDisplayed()
         compose.runOnIdle { check(calls.isEmpty()) }
+    }
+
+    @Test
+    fun provenanceAndRingControlsRespectManualConsentAndBusyState() {
+        mount()
+        compose.onNodeWithTag("r12-tab-SOURCES").performClick()
+        compose.onNodeWithText("Preview sleep to obtain a sanitized API report.").assertIsDisplayed()
+        compose
+            .onNodeWithTag("m34a-provenance")
+            .performScrollTo()
+            .assertIsEnabled()
+            .performClick()
+        compose
+            .onNodeWithTag("m34a-devices")
+            .performScrollTo()
+            .assertIsEnabled()
+            .performClick()
+        compose.runOnIdle {
+            check(calls == listOf("provenance", "devices"))
+            manual.value = manual.value.copy(busy = true)
+        }
+        compose.onNodeWithTag("m34a-provenance").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithTag("m34a-devices").performScrollTo().assertIsEnabled()
+        compose.runOnIdle { manual.value = ScreenState(connected = false, permissions = true) }
+        compose.onNodeWithTag("m34a-provenance").performScrollTo().assertIsNotEnabled()
+        compose.runOnIdle { check(calls == listOf("provenance", "devices")) }
     }
 
     @Test

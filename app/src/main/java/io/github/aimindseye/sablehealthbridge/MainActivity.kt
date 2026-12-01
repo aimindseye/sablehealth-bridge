@@ -81,6 +81,11 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
+            override suspend fun provenance(access: String): String =
+                withContext(Dispatchers.IO) {
+                    googleProvenance(Instant.now()) { url -> fetchProvenancePage(url, access) }
+                }
+
             override suspend fun inspect(session: SleepSession): Decision = health.inspect(session)
 
             override suspend fun apply(
@@ -105,12 +110,14 @@ class MainActivity : ComponentActivity() {
         ScreenActions(
             controller::authorize,
             controller::requestHealth,
-            controller::preview,
+            { controller.preview() },
             controller::applyPreview,
             { controller.forget() },
             about = { startActivity(Intent(this, PrivacyActivity::class.java)) },
             previous = { controller.selectRelative(-1) },
             next = { controller.selectRelative(1) },
+            provenance = { controller.preview(provenance = true) },
+            devices = { startActivity(Intent(this, RingProbeActivity::class.java)) },
         )
 
     private fun automaticActions() = SyncActions(sync::enable, sync::disable, { sync.syncNow() }, sync::chooseInterval)

@@ -6,7 +6,7 @@
   "version": "0.4.5",
   "scope": "SOURCE_CI_RATCHET_ONLY_RELEASE_HOLD",
   "frozen": {
-    "app/src/main/AndroidManifest.xml": "e2da2fc2efdce151b8a621dff1899e7536365495a4389ba7e594b2571848cbb3",
+    "app/src/main/AndroidManifest.xml": "877986c6f5bdafab99b5c527fba8135974a60cfece300d4cd7e890125defdfd9",
     "app/src/test/java/io/github/aimindseye/sablehealthbridge/BridgeControllerTest.kt": "d6b7109cc1312f5b1e182ffee0ccb841cdded4512073246effa957b0c5bba04a"
   },
   "findings": [
@@ -233,5 +233,12 @@
     "retired_rule": "android_prevent_screenshot",
     "previous_manifest_sha256": "8e5fb1f3fc1035c9280ddc1da31e631770ec6afe362e12e2f6430414fb980bc5",
     "review": "Only the nonexported BackupActivity was added. FLAG_SECURE protects the backup activity; the scanner no longer emits the global screenshot note, which does not establish app-wide protection. Six remaining exact findings are unchanged; five synthetic fixture warnings must be eliminated in fresh CI. No new exception, gate or release approval."
+  },
+  "m34a_review": {
+    "candidate": "0133692ac7b25df2adeb576fa05b493efd44ba69",
+    "artifact": 15447465679,
+    "artifact_sha256": "3891c3b1fbbc13cf8a52f32790dd78ea75eab25a9878601e77ac4e197266167f",
+    "previous_manifest_sha256": "e2da2fc2efdce151b8a621dff1899e7536365495a4389ba7e594b2571848cbb3",
+    "review": "Exact BLE feature, SCAN neverForLocation, CONNECT and nonexported probe activity only. Six identical SARIF findings; SDK 30/36. No new exception or release approval. Fresh scan required."
   }
 }
