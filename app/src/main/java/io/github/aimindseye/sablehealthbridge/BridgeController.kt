@@ -15,6 +15,8 @@ internal interface BridgeServices {
 
     fun requestPermissions()
 
+    suspend fun provenance(access: String): String = "Diagnostic unavailable"
+
     suspend fun batch(access: String): SleepBatch
 
     suspend fun inspect(session: SleepSession): Decision
@@ -126,6 +128,15 @@ internal class BridgeController(
                     boundPreview?.invoke() ?: throw Hold("Connect Google Health first")
                 }
             operations.showBatch(batch, access == null, services)
+        }
+    }
+
+    fun inspectProvenance() {
+        if (screen.busy) return
+        val access = token ?: return operations.fail("Connect manually to inspect Google provenance")
+        operations.clearBatch()
+        operations.execute("Reading source metadata…") {
+            screen = screen.copy(diagnostics = services.provenance(access), message = "Source metadata only; no import")
         }
     }
 
