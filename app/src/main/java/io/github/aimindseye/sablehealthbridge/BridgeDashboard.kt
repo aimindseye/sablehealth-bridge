@@ -90,6 +90,11 @@ internal fun BridgeSources(
             "Clearing the preview session does not stop sync.",
         style = MaterialTheme.typography.bodySmall,
     )
+    if (manual.diagnostics.isBlank()) {
+        Text("Preview sleep to obtain a sanitized API report.")
+    } else {
+        SchemaDiagnostics(manual.diagnostics)
+    }
     TextButton(
         onClick = actions.provenance,
         enabled = manual.connected && !manual.busy,
@@ -97,11 +102,6 @@ internal fun BridgeSources(
     ) { Text("Inspect Google provenance") }
     TextButton(onClick = actions.devices, modifier = Modifier.heightIn(min = 48.dp).testTag("m34a-devices")) {
         Text("Devices · COLMI R02 probe")
-    }
-    if (manual.diagnostics.isBlank()) {
-        Text("Preview sleep to obtain a sanitized API report.")
-    } else {
-        SchemaDiagnostics(manual.diagnostics)
     }
     TextButton(onClick = actions.about, modifier = Modifier.heightIn(min = 48.dp)) { Text("Privacy & about") }
 }
