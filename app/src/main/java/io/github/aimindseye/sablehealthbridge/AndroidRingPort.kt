@@ -7,6 +7,7 @@ import android.bluetooth.BluetoothGattCallback
 import android.bluetooth.BluetoothGattCharacteristic
 import android.bluetooth.BluetoothGattDescriptor
 import android.bluetooth.BluetoothProfile
+import android.bluetooth.BluetoothStatusCodes
 import android.content.Context
 import android.os.Build
 import androidx.annotation.RequiresApi
@@ -231,7 +232,7 @@ private class RingGattConnection {
                 check(tx.properties and BluetoothGattCharacteristic.PROPERTY_WRITE != 0)
                 BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
             }
-        check(gatt.writeCharacteristic(tx, request, kind) == 0)
+        check(gatt.writeCharacteristic(tx, request, kind) == BluetoothStatusCodes.SUCCESS)
         return responses(uart, decode)
     }
 
@@ -239,7 +240,8 @@ private class RingGattConnection {
         check(rx.properties and BluetoothGattCharacteristic.PROPERTY_NOTIFY != 0)
         check(gatt.setCharacteristicNotification(rx, true))
         val descriptor = checkNotNull(rx.getDescriptor(ccc))
-        check(gatt.writeDescriptor(descriptor, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE) == 0)
+        val status = gatt.writeDescriptor(descriptor, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE)
+        check(status == BluetoothStatusCodes.SUCCESS)
         expect(Signal.DESCRIPTOR, rx.uuid)
     }
 

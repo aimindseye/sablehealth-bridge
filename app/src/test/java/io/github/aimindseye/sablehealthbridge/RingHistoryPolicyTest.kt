@@ -73,7 +73,8 @@ class RingHistoryPolicyTest {
     @Test
     fun localRegistrationIsStableAndCannotSilentlyChangeRing() {
         val context = RuntimeEnvironment.getApplication()
-        context.getSharedPreferences("sbr_ring_registry", Context.MODE_PRIVATE).edit().clear().commit()
+        val preferences = context.getSharedPreferences("sbr_ring_registry", Context.MODE_PRIVATE)
+        check(preferences.edit().clear().commit())
         val registry = RingRegistry(context)
         check(registry.get() == null)
         val first = "02:00:00:00:00:01"

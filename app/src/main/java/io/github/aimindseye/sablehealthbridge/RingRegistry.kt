@@ -9,7 +9,9 @@ internal data class RegisteredRing(
 )
 
 /** Local, unexported preference. No BLE address is shown, logged or backed up. */
-internal class RingRegistry(context: Context) {
+internal class RingRegistry(
+    context: Context,
+) {
     private val prefs = context.getSharedPreferences("sbr_ring_registry", Context.MODE_PRIVATE)
 
     fun get(): RegisteredRing? {
@@ -26,7 +28,10 @@ internal class RingRegistry(context: Context) {
         val current = get()
         check(current == null || current.address == address) { "Forget previous registration first" }
         val id = current?.id ?: UUID.randomUUID().toString()
-        check(prefs.edit().putString("address", address).putString("id", id).commit())
+        val editor = prefs.edit()
+        editor.putString("address", address)
+        editor.putString("id", id)
+        check(editor.commit())
     }
 
     fun forget() {

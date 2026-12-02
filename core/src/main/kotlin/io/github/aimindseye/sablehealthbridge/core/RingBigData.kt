@@ -1,6 +1,8 @@
 package io.github.aimindseye.sablehealthbridge.core
 
 private const val HISTORY_MAGIC = 0xbc
+private const val SLEEP_REQUEST_ID = 0x27
+private const val OXYGEN_REQUEST_ID = 0x2a
 private const val HEADER_BYTES = 6
 private const val MAX_PAYLOAD_BYTES = 8192
 private const val BYTE_MASK = 0xff
@@ -25,9 +27,11 @@ private const val OXYGEN_DAY_BYTES = 1 + OXYGEN_HOURS * OXYGEN_PAIR_BYTES
 private const val MAX_PERCENT = 100
 
 /** Historical data only. Requests are fixed, not a general-purpose UART writer. */
-enum class RingBigData(val id: Int) {
-    SLEEP(0x27),
-    OXYGEN(0x2a),
+enum class RingBigData(
+    val id: Int,
+) {
+    SLEEP(SLEEP_REQUEST_ID),
+    OXYGEN(OXYGEN_REQUEST_ID),
 }
 
 fun ringBigRequest(type: RingBigData): ByteArray = byteArrayOf(HISTORY_MAGIC.toByte(), type.id.toByte(), 0, 0, -1, -1)

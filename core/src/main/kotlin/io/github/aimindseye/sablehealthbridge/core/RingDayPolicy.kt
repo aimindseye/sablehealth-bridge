@@ -17,7 +17,8 @@ data class RingDay(
     val end: Instant get() = date.plusDays(1).atStartOfDay(zone).toInstant()
 
     fun eligible(now: Instant): Boolean =
-        end <= now && start >= now.minus(Duration.ofDays(MAX_LOOKBACK_DAYS)) &&
+        end <= now &&
+            start >= now.minus(Duration.ofDays(MAX_LOOKBACK_DAYS)) &&
             Duration.between(start, end) == Duration.ofDays(1)
 
     fun overlaps(

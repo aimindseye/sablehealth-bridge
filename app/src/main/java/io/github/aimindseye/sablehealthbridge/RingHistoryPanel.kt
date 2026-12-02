@@ -40,7 +40,11 @@ internal fun RingHistoryPanel(
     var local by remember { mutableStateOf(true) }
     var forgetting by remember { mutableStateOf(false) }
     Column(
-        Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(8.dp),
+        Modifier
+            .fillMaxSize()
+            .safeDrawingPadding()
+            .verticalScroll(rememberScrollState())
+            .padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text("COLMI R02 · Native history", style = MaterialTheme.typography.titleLarge)
