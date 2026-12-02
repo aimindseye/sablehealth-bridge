@@ -179,7 +179,10 @@ class RingPulseDecoder(
         return null
     }
 
-    private fun epoch(b: List<Int>): Long = (0 until EPOCH_BYTES).sumOf { b[PULSE_EPOCH_INDEX + it].toLong() shl (BYTE_BITS * it) }
+    private fun epoch(b: List<Int>): Long {
+        val bytes = b.subList(PULSE_EPOCH_INDEX, PULSE_EPOCH_INDEX + EPOCH_BYTES)
+        return bytes.mapIndexed { index, value -> value.toLong() shl (BYTE_BITS * index) }.sum()
+    }
 }
 
 private fun decimal(b: Int): Int {

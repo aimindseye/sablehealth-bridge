@@ -88,14 +88,33 @@ class RingHistoryPolicyTest {
         check(registry.get() == null)
     }
 
+    @Test
+    fun emptyAndMalformedImportsAreRefused() =
+        runBlocking {
+            val store = Fixture()
+            val empty = preview.copy(steps = emptyList(), pulse = emptyList())
+            check(runCatching { importRingDay(store, empty, registration, true, now) }.isFailure)
+            check(runCatching { ringRecords(preview, "invalid") }.isFailure)
+            check(ringRecords(preview.copy(pulse = emptyList()), registration).size == 1)
+            check(ringRecords(preview.copy(steps = emptyList()), registration).size == 1)
+            check(store.writes == 0)
+            store.revokeAfterRead = true
+            check(runCatching { importRingDay(store, preview, registration, true, now) }.isFailure)
+            check(store.writes == 0)
+        }
+
     private class Fixture : RingHistoryStore {
+        var revokeAfterRead = false
         var permission = true
         var writes = 0
         var records = emptyList<Record>()
 
         override suspend fun granted(): Boolean = permission
 
-        override suspend fun overlaps(day: RingDay): Boolean = records.isNotEmpty()
+        override suspend fun overlaps(day: RingDay): Boolean {
+            if (revokeAfterRead) permission = false
+            return records.isNotEmpty()
+        }
 
         override suspend fun insert(records: List<Record>) {
             writes++

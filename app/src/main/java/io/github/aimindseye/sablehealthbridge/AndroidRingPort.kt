@@ -52,7 +52,7 @@ internal fun allowedRingCommand(request: ByteArray): Boolean =
         request.contentEquals(expected)
     }.getOrDefault(false)
 
-private data class Uart(
+internal data class Uart(
     val service: UUID,
     val write: UUID,
     val notify: UUID,
@@ -102,7 +102,7 @@ internal class AndroidRingPort(
         }
 }
 
-private enum class Signal {
+internal enum class Signal {
     CONNECTED,
     SERVICES,
     DESCRIPTOR,
@@ -112,7 +112,7 @@ private enum class Signal {
     FAILED,
 }
 
-private data class RingEvent(
+internal data class RingEvent(
     val connection: BluetoothGatt,
     val signal: Signal,
     val id: UUID? = null,
@@ -121,7 +121,7 @@ private data class RingEvent(
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @SuppressLint("MissingPermission")
-private class RingGattEvents : BluetoothGattCallback() {
+internal class RingGattEvents : BluetoothGattCallback() {
     val events = Channel<RingEvent>(MAX_EVENTS)
 
     private fun send(event: RingEvent) {
@@ -180,7 +180,7 @@ private class RingGattEvents : BluetoothGattCallback() {
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @SuppressLint("MissingPermission")
-private class RingGattConnection {
+internal class RingGattConnection {
     val callback = RingGattEvents()
     private lateinit var gatt: BluetoothGatt
 

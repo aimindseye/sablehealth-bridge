@@ -3,6 +3,7 @@ package io.github.aimindseye.sablehealthbridge
 import io.github.aimindseye.sablehealthbridge.core.RingBigData
 import io.github.aimindseye.sablehealthbridge.core.RingDay
 import io.github.aimindseye.sablehealthbridge.core.ringBigRequest
+import io.github.aimindseye.sablehealthbridge.core.ringCrc
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
@@ -34,7 +35,26 @@ class RingReadWorkflowTest {
             check(runCatching { readRingHistory(port, day, now) }.exceptionOrNull() is CancellationException)
         }
 
+    @Test
+    fun completedHistoryAndPartialMetricsStayDistinct() =
+        runBlocking {
+            val port = Fixture()
+            port.complete = true
+            val complete = readRingHistory(port, day, now)
+            check(complete.firmware == "Fixture" && complete.sleep.orEmpty().isEmpty())
+            check(complete.sleep != null && complete.oxygen != null)
+            check(complete.stepsComplete && complete.pulseComplete)
+            port.failedCommands = setOf(0x43, 0x15)
+            val partial = readRingHistory(port, day, now)
+            check(!partial.stepsComplete && !partial.pulseComplete)
+            check(partial.day.count() == 0)
+            port.failedCommands = setOf(3)
+            check(runCatching { readRingHistory(port, day, now) }.isFailure)
+        }
+
     private class Fixture : RingReadPort {
+        var complete = false
+        var failedCommands = emptySet<Int>()
         val calls = mutableListOf<Int>()
         var cancel = false
 
@@ -44,6 +64,7 @@ class RingReadWorkflowTest {
         ): T {
             val id = request[0].toInt() and 255
             calls.add(id)
+            check(id !in failedCommands)
             val frame = ByteArray(16)
             frame[0] = id.toByte()
             frame[1] = if (id == 3) 90 else -1
@@ -58,9 +79,16 @@ class RingReadWorkflowTest {
             check(RingBigData.entries.any { request.contentEquals(ringBigRequest(it)) })
             calls.add(request[1].toInt() and 255)
             if (cancel) throw CancellationException()
-            error("fixture unavailable")
+            check(complete)
+            val data = if (request.contentEquals(ringBigRequest(RingBigData.SLEEP))) listOf(0) else emptyList()
+            val crc = ringCrc(data)
+            val header = listOf(188, request[1].toInt() and 255, data.size, 0, crc and 255, crc shr 8)
+            return requireNotNull(decode((header + data).map(Int::toByte).toByteArray()))
         }
 
-        override suspend fun revision(): String = error("fixture unavailable")
+        override suspend fun revision(): String {
+            check(complete)
+            return "Fixture"
+        }
     }
 }
