@@ -103,6 +103,10 @@ internal fun BridgeSources(
     TextButton(onClick = actions.devices, modifier = Modifier.heightIn(min = 48.dp).testTag("m34a-devices")) {
         Text("Devices · COLMI R02 probe")
     }
+    TextButton(onClick = actions.ringHistory, modifier = Modifier.heightIn(min = 48.dp)) {
+        Text("Registered ring · Native history")
+    }
+    if (manual.provenanceReport.isNotBlank()) GoogleProvenanceCards(manual.provenanceReport)
     TextButton(onClick = actions.about, modifier = Modifier.heightIn(min = 48.dp)) { Text("Privacy & about") }
 }
 

@@ -38,6 +38,7 @@ internal data class ScreenState(
     val heldCount: Int = 0,
     val diagnostics: String = "",
     val boundReadOnly: Boolean = false,
+    val provenanceReport: String = "",
 )
 
 class MainActivity : ComponentActivity() {
@@ -118,6 +119,7 @@ class MainActivity : ComponentActivity() {
             next = { controller.selectRelative(1) },
             provenance = { controller.preview(provenance = true) },
             devices = { startActivity(Intent(this, RingProbeActivity::class.java)) },
+            ringHistory = { startActivity(Intent(this, RingHistoryActivity::class.java)) },
         )
 
     private fun automaticActions() = SyncActions(sync::enable, sync::disable, { sync.syncNow() }, sync::chooseInterval)
