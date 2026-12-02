@@ -97,7 +97,11 @@ class RingHistoryActivityTest {
 
     private fun confirmImport() {
         compose.onNodeWithTag("ring-import-confirmation").performScrollTo().performClick()
-        compose.onNodeWithText("Import closed day").performScrollTo().assertIsEnabled().performClick()
+        compose
+            .onNodeWithText("Import closed day")
+            .performScrollTo()
+            .assertIsEnabled()
+            .performClick()
     }
 
     private class PreviewStore : RingHistoryStore {

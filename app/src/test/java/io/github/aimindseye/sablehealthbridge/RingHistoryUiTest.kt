@@ -65,8 +65,7 @@ class RingHistoryUiTest {
         }
         compose.onNodeWithText("Import closed day").performScrollTo().assertIsNotEnabled()
         compose.onNodeWithText("Steps: 100 · 1 slots").performScrollTo().assertExists()
-        compose.onNodeWithTag("ring-import-confirmation").performScrollTo().performClick()
-        compose.onNodeWithText("Import closed day").performScrollTo().assertIsEnabled().performClick()
+        confirmImport()
         check(calls.last() == "import:true")
         compose.runOnIdle {
             val prior = requireNotNull(result.value)
@@ -79,12 +78,7 @@ class RingHistoryUiTest {
                     pulseComplete = false,
                 )
         }
-        compose.onNodeWithText("Steps: Unverified").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Heart rate: Unverified").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Yesterday: 95–99% stored range").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("1d ago · 30 stage minutes").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithTag("ring-import-confirmation").performScrollTo().performClick()
-        compose.onNodeWithText("Import closed day").performScrollTo().assertIsNotEnabled()
+        assertIncompletePreviewCannotImport()
         compose.onNodeWithText("+").performScrollTo().performClick()
         compose.onNodeWithTag("ring-clock-local").performScrollTo().performClick()
         compose.onNodeWithText("Read selected day").performScrollTo().performClick()
@@ -94,5 +88,23 @@ class RingHistoryUiTest {
         check(calls.last() == "grant")
         compose.onNodeWithText("Back").performScrollTo().performClick()
         check(calls.last() == "back")
+    }
+
+    private fun confirmImport() {
+        compose.onNodeWithTag("ring-import-confirmation").performScrollTo().performClick()
+        compose
+            .onNodeWithText("Import closed day")
+            .performScrollTo()
+            .assertIsEnabled()
+            .performClick()
+    }
+
+    private fun assertIncompletePreviewCannotImport() {
+        compose.onNodeWithText("Steps: Unverified").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Heart rate: Unverified").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Yesterday: 95–99% stored range").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("1d ago · 30 stage minutes").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("ring-import-confirmation").performScrollTo().performClick()
+        compose.onNodeWithText("Import closed day").performScrollTo().assertIsNotEnabled()
     }
 }

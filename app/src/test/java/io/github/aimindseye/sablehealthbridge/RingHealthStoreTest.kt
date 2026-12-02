@@ -131,7 +131,7 @@ class RingHealthStoreTest {
                         metadata =
                             Metadata.autoRecorded(
                                 device = Device(manufacturer = manufacturer, model = model, type = Device.TYPE_RING),
-                                clientRecordId = expected.metadata.clientRecordId,
+                                clientRecordId = requireNotNull(expected.metadata.clientRecordId),
                                 clientRecordVersion = 1,
                             ),
                     )
