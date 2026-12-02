@@ -83,7 +83,9 @@ class RingProbeActivity : ComponentActivity() {
                         ) { Text("Inspect selected ring") }
                         Button(onClick = { finish() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Back") }
                         if (candidate != null && !scanning && !connecting) {
-                            TextButton(onClick = ::registerCandidate) { Text("Register selected ring") }
+                            TextButton(onClick = ::registerCandidate, modifier = Modifier.heightIn(min = 48.dp)) {
+                                Text("Register selected ring")
+                            }
                         }
                     }
                 }
@@ -224,13 +226,12 @@ class RingProbeActivity : ComponentActivity() {
                                         ) != 0,
                                     notify and BluetoothGattCharacteristic.PROPERTY_NOTIFY != 0,
                                 )
-                            complete(
-                                if (result == BluetoothGatt.GATT_SUCCESS && compatible) {
-                                    "GATT_CONTRACT_MATCH"
-                                } else {
-                                    "GATT_CONTRACT_UNVERIFIED"
-                                },
-                            )
+                            if (result == BluetoothGatt.GATT_SUCCESS && compatible) {
+                                complete("GATT_CONTRACT_MATCH")
+                                candidate = device
+                            } else {
+                                complete("GATT_CONTRACT_UNVERIFIED")
+                            }
                         }
                     }
                 }

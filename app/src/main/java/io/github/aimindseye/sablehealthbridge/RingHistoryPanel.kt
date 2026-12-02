@@ -56,14 +56,29 @@ internal fun RingHistoryPanel(
             style = MaterialTheme.typography.bodySmall,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            TextButton(onClick = { days-- }, enabled = !busy && days > 1) { Text("−") }
+            TextButton(
+                onClick = {
+                    days--
+                    actions.onSelectionChanged()
+                },
+                enabled = !busy && days > 1,
+            ) { Text("−") }
             Text("$days day(s) ago", modifier = Modifier.padding(top = 12.dp))
-            TextButton(onClick = { days++ }, enabled = !busy && days < MAX_HISTORY_DAYS) { Text("+") }
+            TextButton(
+                onClick = {
+                    days++
+                    actions.onSelectionChanged()
+                },
+                enabled = !busy && days < MAX_HISTORY_DAYS,
+            ) { Text("+") }
         }
         Row {
             Checkbox(
                 checked = local,
-                onCheckedChange = { local = it },
+                onCheckedChange = {
+                    local = it
+                    actions.onSelectionChanged()
+                },
                 enabled = !busy,
                 modifier = Modifier.testTag("ring-clock-local"),
             )

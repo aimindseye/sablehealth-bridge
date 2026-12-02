@@ -43,6 +43,18 @@ internal fun provenanceCards(report: String): List<ProvenanceCard> =
         ProvenanceCard(title, status, block.substringAfter('\n', ""))
     }
 
+internal fun provenanceDetailLabel(details: String): String =
+    details
+        .ifBlank { "No additional metadata" }
+        .replace("NO_RECORDS", "No records returned")
+        .replace("platform=", "Platform: ")
+        .replace(" app=", "\nApp: ")
+        .replace(" device=", "\nDevice: ")
+        .replace(" type=", "\nType: ")
+        .replace(" method=", "\nMethod: ")
+        .replace("MISSING", "Not supplied")
+        .replace("UNKNOWN", "Unknown")
+
 @Composable
 internal fun GoogleProvenanceCards(report: String) {
     var expanded by remember(report) { mutableStateOf<String?>(null) }
@@ -54,7 +66,7 @@ internal fun GoogleProvenanceCards(report: String) {
                     TextButton(onClick = { expanded = if (expanded == item.title) null else item.title }) {
                         Text("${item.title} · ${item.status}")
                     }
-                    if (expanded == item.title) Text(item.details.ifBlank { "No additional metadata" })
+                    if (expanded == item.title) Text(provenanceDetailLabel(item.details), style = MaterialTheme.typography.bodySmall)
                 }
             }
         }

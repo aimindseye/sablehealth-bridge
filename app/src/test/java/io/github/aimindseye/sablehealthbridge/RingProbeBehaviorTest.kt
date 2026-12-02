@@ -138,6 +138,11 @@ class RingProbeBehaviorTest {
             val expected = if (compatible) "GATT_CONTRACT_MATCH" else "GATT_CONTRACT_UNVERIFIED"
             fixture.status(expected)
             check(shadow.isClosed)
+            if (compatible) {
+                compose.onNodeWithText("Register selected ring").assertIsEnabled()
+            } else {
+                compose.onNodeWithText("Register selected ring").assertDoesNotExist()
+            }
             compose.runOnIdle {
                 callback.onServicesDiscovered(gatt, BluetoothGatt.GATT_SUCCESS)
                 callback.onConnectionStateChange(gatt, BluetoothGatt.GATT_FAILURE, BluetoothProfile.STATE_DISCONNECTED)
@@ -222,6 +227,26 @@ class RingProbeBehaviorTest {
         val intent = shadowOf(activity).nextStartedActivity
         check(intent?.component?.className == RingHistoryActivity::class.java.name)
         check(fixture.connections(ring).isEmpty())
+        registry.forget()
+    }
+
+    @Test
+    fun inspectedRingCanBeRegisteredAndOpensHistory() {
+        val activity = compose.activity
+        val registry = RingRegistry(activity)
+        compose.runOnIdle { registry.forget() }
+        val ring = fixture.device(1)
+        val gatt = fixture.connect(ring)
+        val shadow = Shadow.extract<ShadowBluetoothGatt>(gatt)
+        compose.runOnIdle {
+            shadow.addDiscoverableService(fixture.service(true))
+            shadow.gattCallback.onConnectionStateChange(gatt, BluetoothGatt.GATT_SUCCESS, BluetoothProfile.STATE_CONNECTED)
+        }
+        fixture.status("GATT_CONTRACT_MATCH")
+        compose.onNodeWithText("Register selected ring").performClick()
+        check(registry.get()?.address == "02:00:00:00:00:01")
+        check(shadowOf(activity).nextStartedActivity?.component?.className == RingHistoryActivity::class.java.name)
+        check(shadow.isClosed)
         registry.forget()
     }
 

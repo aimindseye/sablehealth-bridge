@@ -169,6 +169,28 @@ internal class AndroidRingHistoryStore(
             val actual = client.readRecord(expected::class, id).record
             check(actual.metadata.clientRecordId == expected.metadata.clientRecordId)
             check(actual.metadata.device?.manufacturer == "COLMI" && actual.metadata.device?.model == "R02")
+            check(actual.metadata.device?.type == Device.TYPE_RING)
+            check(actual.metadata.recordingMethod == expected.metadata.recordingMethod)
+            check(actual.metadata.clientRecordVersion == expected.metadata.clientRecordVersion)
+            verifyRingRecordValues(expected, actual)
         }
+    }
+}
+
+private fun verifyRingRecordValues(expected: Record, actual: Record) {
+    when (expected) {
+        is StepsRecord -> {
+            check(actual is StepsRecord)
+            check(actual.startTime == expected.startTime && actual.endTime == expected.endTime)
+            check(actual.startZoneOffset == expected.startZoneOffset && actual.endZoneOffset == expected.endZoneOffset)
+            check(actual.count == expected.count)
+        }
+        is HeartRateRecord -> {
+            check(actual is HeartRateRecord)
+            check(actual.startTime == expected.startTime && actual.endTime == expected.endTime)
+            check(actual.startZoneOffset == expected.startZoneOffset && actual.endZoneOffset == expected.endZoneOffset)
+            check(actual.samples == expected.samples)
+        }
+        else -> error("Unexpected ring record type")
     }
 }

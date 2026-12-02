@@ -141,6 +141,23 @@ class RingHealthStoreTest {
             check(fixture.inserts == 6)
         }
 
+    @Test
+    fun changedStepValueCannotPassReadback() =
+        runBlocking {
+            val expected = records.first() as StepsRecord
+            val altered =
+                StepsRecord(
+                    startTime = expected.startTime,
+                    startZoneOffset = expected.startZoneOffset,
+                    endTime = expected.endTime,
+                    endZoneOffset = expected.endZoneOffset,
+                    count = expected.count + 1,
+                    metadata = expected.metadata,
+                )
+            fixture.readback = listOf(altered, records.last())
+            check(runCatching { store.insert(records) }.isFailure)
+        }
+
     private class StoreFixture {
         var available = true
         var granted = RING_HISTORY_PERMISSIONS

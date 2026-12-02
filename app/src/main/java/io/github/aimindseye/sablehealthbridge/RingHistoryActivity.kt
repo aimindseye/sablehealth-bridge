@@ -8,9 +8,12 @@ import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.lifecycleScope
 import io.github.aimindseye.sablehealthbridge.core.RingDay
@@ -47,28 +50,36 @@ class RingHistoryActivity : ComponentActivity() {
         val prefs = BridgeUiPreferences(getSharedPreferences("sbr_ui", MODE_PRIVATE))
         setContent {
             BridgeTheme(prefs.appearance) {
-                RingHistoryPanel(
-                    registration != null,
-                    busy,
-                    status,
-                    result,
-                    RingHistoryActions(
-                        onRead = ::read,
-                        onGrant = {
-                            runCatching { permissions.launch(RING_HISTORY_PERMISSIONS) }
-                                .onFailure { status = "Health Connect access unavailable" }
-                        },
-                        onImport = ::applyHistory,
-                        onForget = {
-                            registry.forget()
-                            registration = null
-                            result = null
-                        },
-                        onBack = ::finish,
-                    ),
-                )
+                Surface(Modifier.fillMaxSize()) {
+                    RingHistoryPanel(
+                        registration != null,
+                        busy,
+                        status,
+                        result,
+                        RingHistoryActions(
+                            onRead = ::read,
+                            onSelectionChanged = ::invalidatePreview,
+                            onGrant = {
+                                runCatching { permissions.launch(RING_HISTORY_PERMISSIONS) }
+                                    .onFailure { status = "Health Connect access unavailable" }
+                            },
+                            onImport = ::applyHistory,
+                            onForget = {
+                                registry.forget()
+                                registration = null
+                                result = null
+                            },
+                            onBack = ::finish,
+                        ),
+                    )
+                }
             }
         }
+    }
+
+    private fun invalidatePreview() {
+        result = null
+        status = "Selection changed; read the selected day again"
     }
 
     @SuppressLint("MissingPermission") // Explicit guards; platform errors are handled by runOperation.

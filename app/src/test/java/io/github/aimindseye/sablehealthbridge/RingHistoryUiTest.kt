@@ -50,6 +50,7 @@ class RingHistoryUiTest {
                         onImport = { confirmed -> calls.add("import:$confirmed") },
                         onForget = { calls.add("forget") },
                         onBack = { calls.add("back") },
+                        onSelectionChanged = { result.value = null },
                     ),
                 )
             }
@@ -80,6 +81,7 @@ class RingHistoryUiTest {
         }
         assertIncompletePreviewCannotImport()
         compose.onNodeWithText("+").performScrollTo().performClick()
+        compose.onNodeWithText("Import closed day").assertDoesNotExist()
         compose.onNodeWithTag("ring-clock-local").performScrollTo().performClick()
         compose.onNodeWithText("Read selected day").performScrollTo().performClick()
         check(calls.last() == "2:false")

@@ -6,4 +6,5 @@ internal data class RingHistoryActions(
     val onImport: (Boolean) -> Unit,
     val onForget: () -> Unit,
     val onBack: () -> Unit,
+    val onSelectionChanged: () -> Unit,
 )
