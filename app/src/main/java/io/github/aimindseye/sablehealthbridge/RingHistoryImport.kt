@@ -177,7 +177,10 @@ internal class AndroidRingHistoryStore(
     }
 }
 
-private fun verifyRingRecordValues(expected: Record, actual: Record) {
+private fun verifyRingRecordValues(
+    expected: Record,
+    actual: Record,
+) {
     when (expected) {
         is StepsRecord -> {
             check(actual is StepsRecord)

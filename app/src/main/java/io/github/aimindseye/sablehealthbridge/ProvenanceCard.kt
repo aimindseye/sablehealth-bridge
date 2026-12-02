@@ -68,7 +68,9 @@ internal fun GoogleProvenanceCards(report: String) {
                     TextButton(onClick = { expanded = if (expanded == item.title) null else item.title }) {
                         Text("${item.title} · ${item.status}")
                     }
-                    if (expanded == item.title) Text(provenanceDetailLabel(item.details), style = MaterialTheme.typography.bodySmall)
+                    if (expanded == item.title) {
+                        Text(provenanceDetailLabel(item.details), style = MaterialTheme.typography.bodySmall)
+                    }
                 }
             }
         }

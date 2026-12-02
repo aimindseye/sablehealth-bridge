@@ -240,7 +240,11 @@ class RingProbeBehaviorTest {
         val shadow = Shadow.extract<ShadowBluetoothGatt>(gatt)
         compose.runOnIdle {
             shadow.addDiscoverableService(fixture.service(true))
-            shadow.gattCallback.onConnectionStateChange(gatt, BluetoothGatt.GATT_SUCCESS, BluetoothProfile.STATE_CONNECTED)
+            shadow.gattCallback.onConnectionStateChange(
+                gatt,
+                BluetoothGatt.GATT_SUCCESS,
+                BluetoothProfile.STATE_CONNECTED,
+            )
         }
         fixture.status("GATT_CONTRACT_MATCH")
         compose.onNodeWithText("Register selected ring").performClick()
