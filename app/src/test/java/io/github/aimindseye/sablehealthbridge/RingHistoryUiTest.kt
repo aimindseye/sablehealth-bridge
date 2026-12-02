@@ -70,21 +70,7 @@ class RingHistoryUiTest {
         compose.onNodeWithText("Heart rate: 1 stored samples · 72–72 bpm").performScrollTo().assertExists()
         confirmImport()
         check(calls.last() == "import:true")
-        compose.runOnIdle {
-            val prior = requireNotNull(result.value)
-            result.value =
-                prior.copy(
-                    battery = RingBattery(80, true),
-                    sleep =
-                        listOf(
-                            RingSleepDay(1, 100, 130, listOf(RingSleepPhase(2, 30))),
-                            RingSleepDay(2, 100, 130, listOf(RingSleepPhase(2, 30))),
-                        ),
-                    oxygen = listOf(RingOxygenHour(1, 2, 95, 99), RingOxygenHour(2, 2, 80, 90)),
-                    stepsComplete = false,
-                    pulseComplete = false,
-                )
-        }
+        compose.runOnIdle { result.value = incompleteFixture(requireNotNull(result.value)) }
         assertIncompletePreviewCannotImport()
         compose.onNodeWithText("2d ago · 30 stage minutes").assertDoesNotExist()
         compose.onNodeWithText("Selected day: 80–90% stored range").assertDoesNotExist()
@@ -99,6 +85,19 @@ class RingHistoryUiTest {
         compose.onNodeWithText("Back").performScrollTo().performClick()
         check(calls.last() == "back")
     }
+
+    private fun incompleteFixture(prior: RingReadResult): RingReadResult =
+        prior.copy(
+            battery = RingBattery(80, true),
+            sleep =
+                listOf(
+                    RingSleepDay(1, 100, 130, listOf(RingSleepPhase(2, 30))),
+                    RingSleepDay(2, 100, 130, listOf(RingSleepPhase(2, 30))),
+                ),
+            oxygen = listOf(RingOxygenHour(1, 2, 95, 99), RingOxygenHour(2, 2, 80, 90)),
+            stepsComplete = false,
+            pulseComplete = false,
+        )
 
     private fun confirmImport() {
         compose.onNodeWithTag("ring-import-confirmation").performScrollTo().performClick()
