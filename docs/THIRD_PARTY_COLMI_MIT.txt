@@ -1,0 +1,27 @@
+Protocol references (independent Kotlin implementation, no firmware copied):
+- tahnok/colmi_r02_client, tree 19e70aa502749b87d57e3dba0156dfd67ddc0d4a, MIT.
+- smittytone/RingCLI, tree 3cc884d943c4b4052d20ad6bb8697d75cf713060, MIT (README).
+- https://colmi.puxtril.com/commands/ and https://colmi.puxtril.com/bigdata/
+- https://github.com/orviwan/mcp-for-colmi-smartring/blob/master/docs/colmi_ble_protocol_spec.md (wire facts only)
+
+MIT License
+Copyright (c) 2024 Wesley Ellis
+Copyright (c) 2025 Tony Smith
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

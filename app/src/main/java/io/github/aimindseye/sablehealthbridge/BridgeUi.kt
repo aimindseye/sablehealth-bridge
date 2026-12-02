@@ -91,6 +91,7 @@ internal data class ScreenActions(
     val next: () -> Unit = {},
     val provenance: () -> Unit = {},
     val devices: () -> Unit = {},
+    val ringHistory: () -> Unit = {},
 )
 
 @Composable
@@ -253,7 +254,7 @@ internal fun PrivacyScreen(back: () -> Unit) {
                     BuildConfig.SOURCE_REVISION,
             )
             Text(
-                "Reads only Google Health sleep. Your account authorization is handled by Google Play services. " +
+                "Google Health access remains sleep-only. Account authorization is handled by Google Play services. " +
                     "The Bridge does not store tokens or sleep records in app files. No analytics or separate backend.",
             )
             Text(
@@ -266,6 +267,11 @@ internal fun PrivacyScreen(back: () -> Unit) {
                     "locally. No tokens or raw sleep records are persisted. " +
                     "Stop sync to prevent new automatic writes. " +
                     "An already submitted write may complete. Revoke access in Google account settings.",
+            )
+            Text(
+                "Native ring reads are local. Steps and heart rate import requires separate permission and review. " +
+                    "The local ring registration stores a device address and opaque ID, excluded from backup. " +
+                    "Ring history is not uploaded. Forget registration to remove the local binding.",
             )
             TextButton(onClick = back, modifier = Modifier.heightIn(min = 48.dp)) { Text("Back") }
         }

@@ -1,0 +1,137 @@
+package io.github.aimindseye.sablehealthbridge
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.bluetooth.BluetoothManager
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.health.connect.client.PermissionController
+import androidx.lifecycle.lifecycleScope
+import io.github.aimindseye.sablehealthbridge.core.RingDay
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZoneOffset
+
+/** Foreground only; never starts Bluetooth or writes Health Connect on launch. */
+class RingHistoryActivity : ComponentActivity() {
+    private val registry by lazy { RingRegistry(this) }
+    private var registration by mutableStateOf<RegisteredRing?>(null)
+    private var result by mutableStateOf<RingReadResult?>(null)
+    private var status by mutableStateOf("Ready")
+    private var busy by mutableStateOf(false)
+    private var job: Job? = null
+    private val permissions =
+        registerForActivityResult(PermissionController.createRequestPermissionResultContract()) { granted ->
+            status =
+                if (granted.containsAll(RING_HISTORY_PERMISSIONS)) {
+                    "Import access granted"
+                } else {
+                    "Import access incomplete"
+                }
+        }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        registration = registry.get()
+        val prefs = BridgeUiPreferences(getSharedPreferences("sbr_ui", MODE_PRIVATE))
+        setContent {
+            BridgeTheme(prefs.appearance) {
+                RingHistoryPanel(
+                    registration != null,
+                    busy,
+                    status,
+                    result,
+                    RingHistoryActions(
+                        onRead = ::read,
+                        onGrant = {
+                            runCatching { permissions.launch(RING_HISTORY_PERMISSIONS) }
+                                .onFailure { status = "Health Connect access unavailable" }
+                        },
+                        onImport = ::applyHistory,
+                        onForget = {
+                            registry.forget()
+                            registration = null
+                            result = null
+                        },
+                        onBack = ::finish,
+                    ),
+                )
+            }
+        }
+    }
+
+    @SuppressLint("MissingPermission") // Explicit guards; platform errors are handled by runOperation.
+    private fun read(
+        daysAgo: Int,
+        localClock: Boolean,
+    ) {
+        if (busy || registration == null) return
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            status = "Native history requires Android 13 or newer"
+            return
+        }
+        val selected = checkNotNull(registration)
+        result = null
+        runOperation("Reading ring history…") {
+            check(checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED)
+            val adapter = checkNotNull(getSystemService(BluetoothManager::class.java)?.adapter)
+            check(adapter.isEnabled)
+            val zone = if (localClock) ZoneId.systemDefault() else ZoneOffset.UTC
+            val now = Instant.now()
+            val day = RingDay(now.atZone(zone).toLocalDate().minusDays(daysAgo.toLong()), zone)
+            val port = AndroidRingPort(this, adapter.getRemoteDevice(selected.address))
+            result = readRingHistory(port, day, now)
+            status = "History preview ready; nothing imported"
+        }
+    }
+
+    private fun applyHistory(confirmed: Boolean) {
+        val selected = registration ?: return
+        val snapshot = result?.takeIf { it.stepsComplete && it.pulseComplete } ?: return
+        val preview = snapshot.day
+        runOperation("Checking Health Connect before import…") {
+            check(registry.get() == selected)
+            val count = importRingDay(AndroidRingHistoryStore(this), preview, selected.id, confirmed, Instant.now())
+            result = null
+            status = "$count records imported; metadata readback verified."
+        }
+    }
+
+    private fun runOperation(
+        label: String,
+        work: suspend () -> Unit,
+    ) {
+        if (busy) return
+        busy = true
+        status = label
+        job =
+            lifecycleScope.launch {
+                try {
+                    work()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    result = null
+                    status = "Not confirmed. Review connection, permissions and existing records before retrying."
+                } finally {
+                    busy = false
+                }
+            }
+    }
+
+    override fun onStop() {
+        if (busy) status = "Operation stopped; review Health Connect before repeating"
+        job?.cancel()
+        result = null
+        super.onStop()
+    }
+}

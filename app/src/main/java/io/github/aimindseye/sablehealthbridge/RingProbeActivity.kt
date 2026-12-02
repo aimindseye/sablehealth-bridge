@@ -12,6 +12,7 @@ import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -30,6 +31,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -80,6 +82,9 @@ class RingProbeActivity : ComponentActivity() {
                             modifier = Modifier.heightIn(min = 48.dp),
                         ) { Text("Inspect selected ring") }
                         Button(onClick = { finish() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Back") }
+                        if (candidate != null && !scanning && !connecting) {
+                            TextButton(onClick = ::registerCandidate) { Text("Register selected ring") }
+                        }
                     }
                 }
             }
@@ -240,6 +245,21 @@ class RingProbeActivity : ComponentActivity() {
         } catch (_: RuntimeException) {
             complete("CONNECTION_FAILED")
         }
+    }
+
+    @SuppressLint("MissingPermission") // Recheck permission; do not persist an ambiguous or stale scan.
+    private fun registerCandidate() {
+        val selected = candidate ?: return
+        if (!granted()) {
+            stopProbe()
+            status = "PERMISSIONS_DENIED"
+            return
+        }
+        runCatching { RingRegistry(this).register(selected.address) }
+            .onSuccess {
+                stopProbe()
+                startActivity(Intent(this, RingHistoryActivity::class.java))
+            }.onFailure { status = "REGISTRATION_NOT_CONFIRMED" }
     }
 
     private fun complete(label: String) {

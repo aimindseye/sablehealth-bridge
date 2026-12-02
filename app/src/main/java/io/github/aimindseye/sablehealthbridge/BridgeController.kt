@@ -54,7 +54,7 @@ internal class BridgeController(
         if (!scopeAccepted(scopes, access)) {
             token = null
             operations.clearBatch()
-            screen = screen.copy(connected = false)
+            screen = screen.copy(connected = false, provenanceReport = "")
             operations.fail("Sleep-only scope was not confirmed")
         } else {
             token = access
@@ -65,6 +65,7 @@ internal class BridgeController(
                     busy = false,
                     preview = null,
                     message = "Google sleep access authorized",
+                    provenanceReport = "",
                 )
         }
     }
@@ -72,7 +73,7 @@ internal class BridgeController(
     fun authorizationFailed(message: String = "Google authorization failed; verify Android OAuth registration") {
         token = null
         operations.clearBatch()
-        screen = screen.copy(connected = false)
+        screen = screen.copy(connected = false, provenanceReport = "")
         operations.fail(message)
     }
 
@@ -150,6 +151,13 @@ internal class BridgeController(
         if (screen.busy && !force) return
         token = null
         operations.clearBatch()
-        screen = screen.copy(connected = false, preview = null, busy = false, message = "Local session cleared")
+        screen =
+            screen.copy(
+                connected = false,
+                preview = null,
+                busy = false,
+                message = "Local session cleared",
+                provenanceReport = "",
+            )
     }
 }

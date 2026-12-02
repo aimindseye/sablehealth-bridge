@@ -59,9 +59,15 @@ internal class BridgeOperations(
         services: BridgeServices,
     ) {
         val access = token ?: return fail("Connect manually to inspect Google provenance")
+        val schema = screen.diagnostics
         clearBatch()
+        screen = screen.copy(diagnostics = schema, provenanceReport = "")
         execute("Reading source metadata…") {
-            screen = screen.copy(diagnostics = services.provenance(access), message = "Source metadata only; no import")
+            screen =
+                screen.copy(
+                    provenanceReport = services.provenance(access),
+                    message = "Wearable provenance complete; no import",
+                )
         }
     }
 
