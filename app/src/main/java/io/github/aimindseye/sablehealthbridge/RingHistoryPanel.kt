@@ -23,6 +23,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 
 private const val MAX_HISTORY_DAYS = 7
@@ -60,7 +61,12 @@ internal fun RingHistoryPanel(
             TextButton(onClick = { days++ }, enabled = !busy && days < MAX_HISTORY_DAYS) { Text("+") }
         }
         Row {
-            Checkbox(checked = local, onCheckedChange = { local = it }, enabled = !busy)
+            Checkbox(
+                checked = local,
+                onCheckedChange = { local = it },
+                enabled = !busy,
+                modifier = Modifier.testTag("ring-clock-local"),
+            )
             Text("Ring uses local time (unchecked: UTC)", modifier = Modifier.padding(top = 12.dp))
         }
         TextButton(onClick = actions.onGrant, enabled = registered && !busy) { Text("Grant steps and pulse access") }
@@ -114,7 +120,12 @@ private fun RingHistoryReview(
             }
             Text("Compare the day, clock basis and measurements with Gadgetbridge before importing.")
             Row {
-                Checkbox(checked = confirmed, onCheckedChange = { confirmed = it }, enabled = !busy)
+                Checkbox(
+                    checked = confirmed,
+                    onCheckedChange = { confirmed = it },
+                    enabled = !busy,
+                    modifier = Modifier.testTag("ring-import-confirmation"),
+                )
                 Text("I verified this day and paused other ring writers", modifier = Modifier.padding(top = 12.dp))
             }
             Button(

@@ -114,13 +114,16 @@ private fun ringMetadata(id: String): Metadata =
     )
 
 internal class AndroidRingHistoryStore(
-    private val context: Context,
+    private val client: () -> HealthConnectClient,
+    private val available: () -> Boolean,
 ) : RingHistoryStore {
-    private fun client(): HealthConnectClient = HealthConnectClient.getOrCreate(context)
+    constructor(context: Context) : this(
+        { HealthConnectClient.getOrCreate(context) },
+        { HealthConnectClient.getSdkStatus(context) == HealthConnectClient.SDK_AVAILABLE },
+    )
 
     override suspend fun granted(): Boolean =
-        HealthConnectClient.getSdkStatus(context) == HealthConnectClient.SDK_AVAILABLE &&
-            client().permissionController.getGrantedPermissions().containsAll(RING_HISTORY_PERMISSIONS)
+        available() && client().permissionController.getGrantedPermissions().containsAll(RING_HISTORY_PERMISSIONS)
 
     override suspend fun overlaps(day: RingDay): Boolean =
         existing(StepsRecord::class, day) { it.startTime to it.endTime } ||

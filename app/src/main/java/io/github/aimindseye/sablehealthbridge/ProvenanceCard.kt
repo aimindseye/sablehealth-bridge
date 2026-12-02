@@ -46,14 +46,16 @@ internal fun provenanceCards(report: String): List<ProvenanceCard> =
 @Composable
 internal fun GoogleProvenanceCards(report: String) {
     var expanded by remember(report) { mutableStateOf<String?>(null) }
-    Text("Google wearable provenance", style = MaterialTheme.typography.titleMedium)
-    provenanceCards(report).forEach { item ->
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(6.dp)) {
-                TextButton(onClick = { expanded = if (expanded == item.title) null else item.title }) {
-                    Text("${item.title} · ${item.status}")
+    Column(Modifier.fillMaxWidth()) {
+        Text("Google wearable provenance", style = MaterialTheme.typography.titleMedium)
+        provenanceCards(report).forEach { item ->
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(6.dp)) {
+                    TextButton(onClick = { expanded = if (expanded == item.title) null else item.title }) {
+                        Text("${item.title} · ${item.status}")
+                    }
+                    if (expanded == item.title) Text(item.details.ifBlank { "No additional metadata" })
                 }
-                if (expanded == item.title) Text(item.details.ifBlank { "No additional metadata" })
             }
         }
     }

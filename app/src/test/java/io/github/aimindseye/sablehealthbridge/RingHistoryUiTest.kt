@@ -3,15 +3,20 @@ package io.github.aimindseye.sablehealthbridge
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import io.github.aimindseye.sablehealthbridge.core.RingBattery
 import io.github.aimindseye.sablehealthbridge.core.RingDay
 import io.github.aimindseye.sablehealthbridge.core.RingDayPreview
+import io.github.aimindseye.sablehealthbridge.core.RingOxygenHour
+import io.github.aimindseye.sablehealthbridge.core.RingSleepDay
+import io.github.aimindseye.sablehealthbridge.core.RingSleepPhase
 import io.github.aimindseye.sablehealthbridge.core.RingStepSlot
 import org.junit.Rule
 import org.junit.Test
@@ -60,5 +65,34 @@ class RingHistoryUiTest {
         }
         compose.onNodeWithText("Import closed day").performScrollTo().assertIsNotEnabled()
         compose.onNodeWithText("Steps: 100 · 1 slots").performScrollTo().assertExists()
+        compose.onNodeWithTag("ring-import-confirmation").performScrollTo().performClick()
+        compose.onNodeWithText("Import closed day").performScrollTo().assertIsEnabled().performClick()
+        check(calls.last() == "import:true")
+        compose.runOnIdle {
+            val prior = requireNotNull(result.value)
+            result.value =
+                prior.copy(
+                    battery = RingBattery(80, true),
+                    sleep = listOf(RingSleepDay(1, 100, 130, listOf(RingSleepPhase(2, 30)))),
+                    oxygen = listOf(RingOxygenHour(1, 2, 95, 99)),
+                    stepsComplete = false,
+                    pulseComplete = false,
+                )
+        }
+        compose.onNodeWithText("Steps: Unverified").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Heart rate: Unverified").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Yesterday: 95–99% stored range").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("1d ago · 30 stage minutes").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("ring-import-confirmation").performScrollTo().performClick()
+        compose.onNodeWithText("Import closed day").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithText("+").performScrollTo().performClick()
+        compose.onNodeWithTag("ring-clock-local").performScrollTo().performClick()
+        compose.onNodeWithText("Read selected day").performScrollTo().performClick()
+        check(calls.last() == "2:false")
+        compose.onNodeWithText("−").performScrollTo().performClick()
+        compose.onNodeWithText("Grant steps and pulse access").performScrollTo().performClick()
+        check(calls.last() == "grant")
+        compose.onNodeWithText("Back").performScrollTo().performClick()
+        check(calls.last() == "back")
     }
 }

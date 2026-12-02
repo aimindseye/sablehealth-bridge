@@ -29,6 +29,8 @@ class RingHistoryActivity : ComponentActivity() {
     private var status by mutableStateOf("Ready")
     private var busy by mutableStateOf(false)
     private var job: Job? = null
+    internal var historyReader: suspend (RingReadPort, RingDay, Instant) -> RingReadResult = ::readRingHistory
+    internal var historyStore: () -> RingHistoryStore = { AndroidRingHistoryStore(this) }
     private val permissions =
         registerForActivityResult(PermissionController.createRequestPermissionResultContract()) { granted ->
             status =
@@ -89,7 +91,7 @@ class RingHistoryActivity : ComponentActivity() {
             val now = Instant.now()
             val day = RingDay(now.atZone(zone).toLocalDate().minusDays(daysAgo.toLong()), zone)
             val port = AndroidRingPort(this, adapter.getRemoteDevice(selected.address))
-            result = readRingHistory(port, day, now)
+            result = historyReader(port, day, now)
             status = "History preview ready; nothing imported"
         }
     }
@@ -100,7 +102,7 @@ class RingHistoryActivity : ComponentActivity() {
         val preview = snapshot.day
         runOperation("Checking Health Connect before import…") {
             check(registry.get() == selected)
-            val count = importRingDay(AndroidRingHistoryStore(this), preview, selected.id, confirmed, Instant.now())
+            val count = importRingDay(historyStore(), preview, selected.id, confirmed, Instant.now())
             result = null
             status = "$count records imported; metadata readback verified."
         }
