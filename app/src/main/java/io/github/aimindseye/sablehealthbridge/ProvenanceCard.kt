@@ -1,5 +1,6 @@
 package io.github.aimindseye.sablehealthbridge
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -35,7 +36,7 @@ internal fun provenanceCards(report: String): List<ProvenanceCard> =
         val state = block.lineSequence().first().removePrefix(prefix)
         val status =
             when (state) {
-                "COMPLETE" -> "Complete"
+                "COMPLETE" -> "Checked"
                 "PARTIAL" -> "Partial · page limit"
                 "READ_ERROR" -> "Read error"
                 else -> "Not observed"
@@ -48,18 +49,19 @@ internal fun provenanceDetailLabel(details: String): String =
         .ifBlank { "No additional metadata" }
         .replace("NO_RECORDS", "No records returned")
         .replace("platform=", "Platform: ")
-        .replace(" app=", "\nApp: ")
+        .replace(" app=", " · App: ")
         .replace(" device=", "\nDevice: ")
-        .replace(" type=", "\nType: ")
-        .replace(" method=", "\nMethod: ")
+        .replace(" type=", " · Type: ")
+        .replace(" method=", " · Method: ")
         .replace("MISSING", "Not supplied")
         .replace("UNKNOWN", "Unknown")
 
 @Composable
 internal fun GoogleProvenanceCards(report: String) {
     var expanded by remember(report) { mutableStateOf<String?>(null) }
-    Column(Modifier.fillMaxWidth()) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text("Google wearable provenance", style = MaterialTheme.typography.titleMedium)
+        Text("A checked route does not verify a wearable identity.", style = MaterialTheme.typography.bodySmall)
         provenanceCards(report).forEach { item ->
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(6.dp)) {

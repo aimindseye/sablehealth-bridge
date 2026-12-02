@@ -104,7 +104,7 @@ class RingHistoryUiTest {
     private fun assertIncompletePreviewCannotImport() {
         compose.onNodeWithText("Steps: Unverified").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Heart rate: Unverified").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Yesterday: 95–99% stored range").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Selected day: 95–99% stored range").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("1d ago · 30 stage minutes").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("ring-import-confirmation").performScrollTo().performClick()
         compose.onNodeWithText("Import closed day").performScrollTo().assertIsNotEnabled()

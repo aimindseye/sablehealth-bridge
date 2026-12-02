@@ -55,38 +55,22 @@ internal fun RingHistoryPanel(
             "Pause Gadgetbridge before reading. No ring settings are changed.",
             style = MaterialTheme.typography.bodySmall,
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            TextButton(
-                onClick = {
-                    days--
-                    actions.onSelectionChanged()
-                },
-                enabled = !busy && days > 1,
-            ) { Text("−") }
-            Text("$days day(s) ago", modifier = Modifier.padding(top = 12.dp))
-            TextButton(
-                onClick = {
-                    days++
-                    actions.onSelectionChanged()
-                },
-                enabled = !busy && days < MAX_HISTORY_DAYS,
-            ) { Text("+") }
-        }
-        Row {
-            Checkbox(
-                checked = local,
-                onCheckedChange = {
-                    local = it
-                    actions.onSelectionChanged()
-                },
-                enabled = !busy,
-                modifier = Modifier.testTag("ring-clock-local"),
-            )
-            Text("Ring uses local time (unchecked: UTC)", modifier = Modifier.padding(top = 12.dp))
-        }
+        RingDaySelector(
+            days,
+            local,
+            busy,
+            onDayChanged = {
+                days = it
+                actions.onSelectionChanged()
+            },
+            onClockChanged = {
+                local = it
+                actions.onSelectionChanged()
+            },
+        )
         TextButton(onClick = actions.onGrant, enabled = registered && !busy) { Text("Grant steps and pulse access") }
         Button(onClick = { actions.onRead(days, local) }, enabled = registered && !busy) { Text("Read selected day") }
-        result?.let { RingHistoryReview(it, busy, actions.onImport) }
+        result?.let { RingHistoryReview(it, days, busy, actions.onImport) }
         TextButton(onClick = { forgetting = true }, enabled = registered && !busy) { Text("Forget registration") }
         TextButton(onClick = actions.onBack) { Text("Back") }
     }
@@ -107,8 +91,33 @@ internal fun RingHistoryPanel(
 }
 
 @Composable
+private fun RingDaySelector(
+    days: Int,
+    local: Boolean,
+    busy: Boolean,
+    onDayChanged: (Int) -> Unit,
+    onClockChanged: (Boolean) -> Unit,
+) {
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        TextButton(onClick = { onDayChanged(days - 1) }, enabled = !busy && days > 1) { Text("−") }
+        Text("$days day(s) ago", modifier = Modifier.padding(top = 12.dp))
+        TextButton(onClick = { onDayChanged(days + 1) }, enabled = !busy && days < MAX_HISTORY_DAYS) { Text("+") }
+    }
+    Row {
+        Checkbox(
+            checked = local,
+            onCheckedChange = onClockChanged,
+            enabled = !busy,
+            modifier = Modifier.testTag("ring-clock-local"),
+        )
+        Text("Ring uses local time (unchecked: UTC)", modifier = Modifier.padding(top = 12.dp))
+    }
+}
+
+@Composable
 private fun RingHistoryReview(
     result: RingReadResult,
+    daysAgo: Int,
     busy: Boolean,
     onImport: (Boolean) -> Unit,
 ) {
@@ -130,8 +139,8 @@ private fun RingHistoryReview(
                 Text("${day.daysAgo}d ago · ${day.phases.sumOf { it.minutes }} stage minutes")
             }
             Text("Oxygen: ${result.oxygen?.size?.toString() ?: "Unverified"} hourly ranges (preview only)")
-            result.oxygen?.filter { it.daysAgo == 1 }?.takeIf { it.isNotEmpty() }?.let { hours ->
-                Text("Yesterday: ${hours.minOf { it.min }}–${hours.maxOf { it.max }}% stored range")
+            result.oxygen?.filter { it.daysAgo == daysAgo }?.takeIf { it.isNotEmpty() }?.let { hours ->
+                Text("Selected day: ${hours.minOf { it.min }}–${hours.maxOf { it.max }}% stored range")
             }
             Text("Compare the day, clock basis and measurements with Gadgetbridge before importing.")
             Row {

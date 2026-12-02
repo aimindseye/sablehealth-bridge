@@ -35,7 +35,7 @@ class GoogleProvenanceCardUiTest {
                 }
             }
         }
-        compose.onNodeWithText("Original sleep records · Complete").performScrollTo().performClick()
+        compose.onNodeWithText("Original sleep records · Checked").performScrollTo().performClick()
         compose.onNodeWithText("No records returned").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Google wearables · Partial · page limit").performScrollTo().performClick()
         compose.onNodeWithText("No records returned").assertDoesNotExist()
