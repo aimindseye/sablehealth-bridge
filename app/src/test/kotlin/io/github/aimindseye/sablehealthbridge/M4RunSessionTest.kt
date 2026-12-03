@@ -9,6 +9,7 @@ import io.github.aimindseye.sablehealthbridge.core.M4Summary
 import io.github.aimindseye.sablehealthbridge.core.M4Window
 import io.github.aimindseye.sablehealthbridge.core.key
 import kotlinx.coroutines.runBlocking
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -24,6 +25,11 @@ import java.time.ZoneOffset
 class M4RunSessionTest {
     private val state = M4State(RuntimeEnvironment.getApplication())
     private val ports = Ports()
+
+    @Before
+    fun initializeAccountSalt() {
+        state.salt()
+    }
 
     @Test
     fun summariesOnlyNeverOpensImportStore() =
@@ -113,7 +119,7 @@ class M4RunSessionTest {
             return object : M4ImportPorts {
                 override suspend fun guard() = checkAccount()
 
-                override suspend fun read(points: List<M4Observation>) = local.filter { it.observation.metric == metric }
+                override suspend fun read(points: List<M4Observation>): List<M4Local> = local.filter { it.observation.metric == metric }
 
                 override fun journal(key: String) = journal[key]
 

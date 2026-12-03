@@ -2,6 +2,7 @@ package io.github.aimindseye.sablehealthbridge
 
 import android.net.Uri
 import io.github.aimindseye.sablehealthbridge.core.M4Summary
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -16,6 +17,11 @@ class M4SummaryTest {
     private val state = M4State(RuntimeEnvironment.getApplication())
     private val now = Instant.parse("2026-01-02T12:00:00Z")
     private val day = LocalDate.parse("2026-01-01")
+
+    @Before
+    fun initializeAccountSalt() {
+        state.salt()
+    }
 
     @Test
     fun cursorPreservesNullAndFreshness() {

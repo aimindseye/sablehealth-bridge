@@ -9,6 +9,7 @@ import io.github.aimindseye.sablehealthbridge.core.M4Metric
 import io.github.aimindseye.sablehealthbridge.core.M4Observation
 import io.github.aimindseye.sablehealthbridge.core.entry
 import kotlinx.coroutines.runBlocking
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -32,6 +33,11 @@ class M4HealthGatewayTest {
         consent: M4Consent,
         metric: M4Metric,
     ): M4HealthStore = M4HealthStore(ctx, state, consent, metric, M4HealthAccess(gateway) {})
+
+    @Before
+    fun initializeAccountSalt() {
+        state.salt()
+    }
 
     @Test
     fun oxygenPagesConversionAndJournal() =

@@ -68,5 +68,8 @@ internal class AndroidM4RunPorts(
     override fun store(
         metric: M4Metric,
         guard: suspend () -> Unit,
-    ): M4ImportPorts = M4HealthStore(context, state, consent, metric, M4HealthAccess(AndroidM4HealthGateway(context), guard))
+    ): M4ImportPorts {
+        val access = M4HealthAccess(AndroidM4HealthGateway(context), guard)
+        return M4HealthStore(context, state, consent, metric, access)
+    }
 }

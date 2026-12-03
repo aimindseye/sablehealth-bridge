@@ -88,11 +88,12 @@ class M4CloudActivity : ComponentActivity() {
             ) {
                 check(permissionGeneration == null)
                 permissionGeneration = generation
+                var launched = false
                 try {
                     permission.launch(requested)
-                } catch (failure: Exception) {
-                    permissionGeneration = null
-                    throw failure
+                    launched = true
+                } finally {
+                    if (!launched) permissionGeneration = null
                 }
             }
 

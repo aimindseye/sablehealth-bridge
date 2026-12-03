@@ -32,7 +32,10 @@ private const val M4_GENERATION = "generation"
 private val m4RunLock = Mutex()
 private const val M4_INTERVAL_MINUTES = 30L
 
-internal fun m4Request(): AuthorizationRequest = AuthorizationRequest.builder().setRequestedScopes(m4Scopes.map(::Scope)).build()
+internal fun m4Request(): AuthorizationRequest {
+    val scopes = m4Scopes.map(::Scope)
+    return AuthorizationRequest.builder().setRequestedScopes(scopes).build()
+}
 
 internal fun m4Schedule(
     context: Context,

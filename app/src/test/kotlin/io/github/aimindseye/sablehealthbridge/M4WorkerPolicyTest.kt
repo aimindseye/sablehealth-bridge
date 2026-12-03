@@ -2,6 +2,7 @@ package io.github.aimindseye.sablehealthbridge
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -14,6 +15,11 @@ class M4WorkerPolicyTest {
     private val state = M4State(RuntimeEnvironment.getApplication())
     private val binding = "a".repeat(64)
     private val finished = M4Report(M4Status.COMPLETE, 0, 1, 2, 3, 4, 5)
+
+    @Before
+    fun initializeAccountSalt() {
+        state.salt()
+    }
 
     @Test
     fun completedRunRetainsActualCounters() =

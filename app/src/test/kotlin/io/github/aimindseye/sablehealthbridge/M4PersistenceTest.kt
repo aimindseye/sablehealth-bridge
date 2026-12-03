@@ -6,6 +6,7 @@ import io.github.aimindseye.sablehealthbridge.core.M4Metric
 import io.github.aimindseye.sablehealthbridge.core.M4Observation
 import io.github.aimindseye.sablehealthbridge.core.M4Summary
 import io.github.aimindseye.sablehealthbridge.core.entry
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -25,6 +26,11 @@ class M4PersistenceTest {
     private val day = LocalDate.parse("2026-01-01")
     private val summary = M4Summary(day, "UTC", 12L, time)
     private val prefs = context.getSharedPreferences("sbr_m4_sync", Context.MODE_PRIVATE)
+
+    @Before
+    fun initializeAccountSalt() {
+        state.salt()
+    }
 
     @Test
     fun staleConsentAndCorruptCacheNeverLeakPreviousRows() {
