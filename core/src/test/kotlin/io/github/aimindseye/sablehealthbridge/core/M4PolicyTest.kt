@@ -21,6 +21,7 @@ class M4PolicyTest {
         check(!m4ScopeAccepted(m4Scopes, null))
         check(!m4ScopeAccepted(m4Scopes, " "))
     }
+
     @Test fun times() {
         check(m4Offset("-18000s") == ZoneOffset.ofHours(-5))
         check(m4Offset("0s") == ZoneOffset.UTC)
@@ -34,6 +35,7 @@ class M4PolicyTest {
         check(runCatching { M4Window(now, now.plusSeconds(16 * 86400L)) }.isFailure)
         check(m4Window(Instant.parse("2026-11-01T20:00:00Z"), zone, 2).start == Instant.parse("2026-10-31T04:00:00Z"))
     }
+
     @Test fun values() {
         check(runCatching { point.copy(value = Double.NaN) }.isFailure)
         check(runCatching { point.copy(value = 101.0) }.isFailure)
@@ -47,6 +49,7 @@ class M4PolicyTest {
         check(!m4FitbitSource("FITBIT", null, "PASSIVELY_MEASURED"))
         check(!m4FitbitSource("FITBIT", "Fitbit Air", "UNKNOWN"))
     }
+
     @Test fun uniqueAndIdentity() {
         check(point.key(binding) == point.copy(value = 91.0).key(binding))
         check(point.fingerprint(binding) != point.copy(value = 91.0).fingerprint(binding))
@@ -58,6 +61,7 @@ class M4PolicyTest {
         check(m4Unique(listOf(energy, energy.copy(start = energy.end, end = now))).size == 2)
         check(!energy.overlaps(point))
     }
+
     @Test fun pages() {
         check(m4Pages { token -> if (token == null) M4Page(listOf(1), "next") else M4Page(listOf(2), null) } == listOf(1, 2))
         check(m4Pages<Int> { M4Page(emptyList(), null) }.isEmpty())
@@ -69,8 +73,15 @@ class M4PolicyTest {
         check(runCatching { m4Pages { M4Page(listOf(1), (++next).toString()) } }.isFailure)
         check(runCatching { m4Pages<Int> { error("network") } }.isFailure)
     }
+
     @Test fun decisions() {
-        fun decide(p: M4Observation = point, l: List<M4Local> = emptyList(), j: M4Journal = M4Journal.ABSENT, equal: Boolean = true, qualified: Boolean = false) = m4Decision(p,l,binding,j,equal,qualified)
+        fun decide(
+            p: M4Observation = point,
+            l: List<M4Local> = emptyList(),
+            j: M4Journal = M4Journal.ABSENT,
+            equal: Boolean = true,
+            qualified: Boolean = false,
+        ) = m4Decision(p, l, M4DecisionContext(binding, j, equal, qualified))
         check(decide() == M4Decision.INSERT)
         check(decide(energy) == M4Decision.HOLD_UNQUALIFIED)
         check(decide(energy, qualified = true) == M4Decision.INSERT)
@@ -82,6 +93,7 @@ class M4PolicyTest {
         check(decide(j = M4Journal.CONFIRMED, equal = false) == M4Decision.HOLD_CHANGED)
         check(decide(j = M4Journal.CONFIRMED) == M4Decision.HOLD_UNCERTAIN)
     }
+
     @Test fun cache() {
         val s = M4Summary(LocalDate.parse("2026-12-02"), zone.id, 0, now)
         check(s.freshness(now) == M4Freshness.FRESH)

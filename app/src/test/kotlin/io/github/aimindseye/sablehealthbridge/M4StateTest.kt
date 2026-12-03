@@ -32,18 +32,23 @@ class M4StateTest {
         val consent = state.enable(binding, true, false)
         check(consent.oxygen && !consent.energy && consent.initial)
         val entry = point.entry(binding, M4Journal.RESERVED)
-        state.record(consent, listOf(entry))
-        check(M4State(ctx).journal(entry.key) == entry)
-        check(runCatching { state.record(consent, listOf(entry)) }.isFailure)
-        state.record(consent, listOf(entry.copy(state = M4Journal.CONFIRMED)))
-        state.save(consent, listOf(M4Summary(LocalDate.parse("2026-01-02"), "UTC", 100L, time)))
-        check(state.cached().single().summary.steps == 100L)
+        state.journalStore.record(consent, listOf(entry))
+        check(M4State(ctx).journalStore.journal(entry.key) == entry)
+        check(runCatching { state.journalStore.record(consent, listOf(entry)) }.isFailure)
+        state.journalStore.record(consent, listOf(entry.copy(state = M4Journal.CONFIRMED)))
+        state.cacheStore.save(consent, listOf(M4Summary(LocalDate.parse("2026-01-02"), "UTC", 100L, time)))
+        check(
+            state.cacheStore
+                .cached()
+                .single()
+                .summary.steps == 100L,
+        )
         state.report(consent, M4Report(M4Status.COMPLETE, 100, 1, 0, 0, 0, 0))
         check(!requireNotNull(state.current()).initial && state.lastSuccess() == 100L)
         state.stop()
-        check(state.current() == null && state.cached().isEmpty())
-        check(M4State(ctx).journal(entry.key)?.state == M4Journal.CONFIRMED)
-        check(runCatching { state.record(consent, listOf(entry)) }.isFailure)
+        check(state.current() == null && state.cacheStore.cached().isEmpty())
+        check(M4State(ctx).journalStore.journal(entry.key)?.state == M4Journal.CONFIRMED)
+        check(runCatching { state.journalStore.record(consent, listOf(entry)) }.isFailure)
     }
 
     @Test fun recordConversion() {

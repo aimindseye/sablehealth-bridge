@@ -21,26 +21,40 @@ import java.time.ZoneOffset
 
 private const val M4_ROOT = "https://health.googleapis.com/v4/users/me/dataTypes/"
 private const val M4_PAGE_SIZE = 1000
-private const val M4_RESPONSE_BYTES = 8 * 1024 * 1024
 private const val M4_TIMEOUT = 30000
-private const val M4_BUFFER = 8192
 
-internal data class M4Batch(val records: List<M4Observation>, val held: Int, val samsung: Int, val other: Int, val invalid: Int = 0)
+internal data class M4Batch(
+    val records: List<M4Observation>,
+    val held: Int,
+    val samsung: Int,
+    val other: Int,
+    val invalid: Int = 0,
+)
 
 /** Fixed read-only RPC allowlist. Callers never supply an arbitrary URL. */
 internal class M4CloudApi(
     private val access: String,
     private val open: (String) -> HttpURLConnection = { URL(it).openConnection() as HttpURLConnection },
 ) {
-    fun batch(metric: M4Metric, window: M4Window, zone: ZoneId): M4Batch {
+    fun batch(
+        metric: M4Metric,
+        window: M4Window,
+        zone: ZoneId,
+    ): M4Batch {
         val points = m4Pages { token -> m4Envelope(request(m4ListUrl(metric, window, token, zone)), "dataPoints") }
         return m4Decode(metric, window, points)
     }
 
-    fun steps(day: LocalDate, zone: ZoneId, now: Instant): M4Summary {
+    fun steps(
+        day: LocalDate,
+        zone: ZoneId,
+        now: Instant,
+    ): M4Summary {
         val end = day.plusDays(1)
-        val body = JSONObject().put("range", JSONObject().put("start", m4Civil(day)).put("end", m4Civil(end)))
-            .put("windowSizeDays", 1)
+        val body =
+            JSONObject()
+                .put("range", JSONObject().put("start", m4Civil(day)).put("end", m4Civil(end)))
+                .put("windowSizeDays", 1)
         val page = m4Envelope(request("${M4_ROOT}steps/dataPoints:dailyRollUp", body), "rollupDataPoints")
         require(page.next == null && page.points.size <= 1) { "M4 unexpected rollup" }
         val point = page.points.singleOrNull()
@@ -49,22 +63,43 @@ internal class M4CloudApi(
     }
 
     /** Cross-device preview only: source-attributed raw steps and daily oxygen, not an import. */
-    fun samsungPresence(window: M4Window, zone: ZoneId): Pair<Int, Int> {
+    fun samsungPresence(
+        window: M4Window,
+        zone: ZoneId,
+    ): Pair<Int, Int> {
         val from = window.start.atZone(zone).toLocalDate()
-        val until = window.end.atZone(zone).toLocalDate().plusDays(1)
+        val until =
+            window.end
+                .atZone(zone)
+                .toLocalDate()
+                .plusDays(1)
         val steps = samsungCount("steps", "steps.interval.civil_start_time", "${from}T00:00:00", "${until}T00:00:00", "steps")
-        val oxygen = samsungCount("daily-oxygen-saturation", "daily_oxygen_saturation.date", from.toString(), until.toString(), "dailyOxygenSaturation")
+        val oxygen =
+            samsungCount(
+                "daily-oxygen-saturation",
+                "daily_oxygen_saturation.date",
+                from.toString(),
+                until.toString(),
+                "dailyOxygenSaturation",
+            )
         return steps to oxygen
     }
 
-    private fun samsungCount(type: String, field: String, from: String, until: String, payload: String): Int {
+    private fun samsungCount(
+        type: String,
+        field: String,
+        from: String,
+        until: String,
+        payload: String,
+    ): Int {
         require(type in setOf("steps", "daily-oxygen-saturation"))
-        val points = m4Pages { token ->
-            val params = linkedMapOf("filter" to "$field >= \"$from\" AND $field < \"$until\"", "pageSize" to M4_PAGE_SIZE.toString())
-            if (token != null) params["pageToken"] = token
-            val query = params.entries.joinToString("&") { (key, value) -> "$key=${URLEncoder.encode(value, "UTF-8")}" }
-            m4Envelope(request("$M4_ROOT$type/dataPoints?$query"), "dataPoints")
-        }
+        val points =
+            m4Pages { token ->
+                val params = linkedMapOf("filter" to "$field >= \"$from\" AND $field < \"$until\"", "pageSize" to M4_PAGE_SIZE.toString())
+                if (token != null) params["pageToken"] = token
+                val query = params.entries.joinToString("&") { (key, value) -> "$key=${URLEncoder.encode(value, "UTF-8")}" }
+                m4Envelope(request("$M4_ROOT$type/dataPoints?$query"), "dataPoints")
+            }
         return points.count { point ->
             require(point.optJSONObject(payload) != null)
             val source = point.optJSONObject("dataSource")
@@ -73,7 +108,10 @@ internal class M4CloudApi(
         }
     }
 
-    private fun request(url: String, body: JSONObject? = null): JSONObject {
+    private fun request(
+        url: String,
+        body: JSONObject? = null,
+    ): JSONObject {
         val connection = open(url)
         try {
             connection.instanceFollowRedirects = false
@@ -90,17 +128,7 @@ internal class M4CloudApi(
             }
             val status = connection.responseCode
             if (status != HttpURLConnection.HTTP_OK) throw Hold("M4 API HTTP $status")
-            val bytes = connection.inputStream.use { stream ->
-                val output = java.io.ByteArrayOutputStream()
-                val buffer = ByteArray(M4_BUFFER)
-                while (true) {
-                    val count = stream.read(buffer)
-                    if (count < 0) break
-                    require(output.size() + count <= M4_RESPONSE_BYTES) { "M4 response limit" }
-                    output.write(buffer, 0, count)
-                }
-                output.toByteArray()
-            }
+            val bytes = connection.inputStream.use(::m4ReadBounded)
             return JSONObject(bytes.toString(Charsets.UTF_8))
         } finally {
             connection.disconnect()
@@ -108,21 +136,31 @@ internal class M4CloudApi(
     }
 }
 
-internal fun m4ListUrl(metric: M4Metric, window: M4Window, token: String?, zone: ZoneId): String {
-    val field = when (metric) {
-        M4Metric.OXYGEN -> "oxygen_saturation.sample_time.physical_time"
-        M4Metric.ENERGY -> "active_energy_burned.interval.civil_start_time"
-    }
-    val start = if (metric == M4Metric.ENERGY) window.start.atZone(zone).toLocalDateTime().format(java.time.format.DateTimeFormatter.ISO_LOCAL_DATE_TIME) else window.start.toString()
-    val end = if (metric == M4Metric.ENERGY) window.end.atZone(zone).toLocalDateTime().format(java.time.format.DateTimeFormatter.ISO_LOCAL_DATE_TIME) else window.end.toString()
+internal fun m4ListUrl(
+    metric: M4Metric,
+    window: M4Window,
+    token: String?,
+    zone: ZoneId,
+): String {
+    val field =
+        when (metric) {
+            M4Metric.OXYGEN -> "oxygen_saturation.sample_time.physical_time"
+            M4Metric.ENERGY -> "active_energy_burned.interval.civil_start_time"
+        }
+    val start = if (metric == M4Metric.ENERGY) m4CivilFilterTime(window.start, zone) else window.start.toString()
+    val end = if (metric == M4Metric.ENERGY) m4CivilFilterTime(window.end, zone) else window.end.toString()
     val params = linkedMapOf("filter" to "$field >= \"$start\" AND $field < \"$end\"", "pageSize" to M4_PAGE_SIZE.toString())
     if (token != null) params["pageToken"] = token
-    return "$M4_ROOT${metric.wire}/dataPoints?" + params.entries.joinToString("&") { (key, value) ->
-        "$key=${URLEncoder.encode(value, "UTF-8")}"
-    }
+    return "$M4_ROOT${metric.wire}/dataPoints?" +
+        params.entries.joinToString("&") { (key, value) ->
+            "$key=${URLEncoder.encode(value, "UTF-8")}"
+        }
 }
 
-internal fun m4Envelope(json: JSONObject, key: String): M4Page<JSONObject> {
+internal fun m4Envelope(
+    json: JSONObject,
+    key: String,
+): M4Page<JSONObject> {
     require(key == "dataPoints" || key == "rollupDataPoints")
     require(!json.has("error")) { "M4 response error" }
     require(json.keys().asSequence().all { it == key || it == "nextPageToken" }) { "M4 unknown envelope" }
@@ -134,22 +172,44 @@ internal fun m4Envelope(json: JSONObject, key: String): M4Page<JSONObject> {
     return M4Page(points, token?.takeIf { it.isNotEmpty() })
 }
 
-private fun m4Civil(day: LocalDate): JSONObject = JSONObject().put("date", JSONObject().put("year", day.year)
-    .put("month", day.monthValue).put("day", day.dayOfMonth)).put("time", JSONObject())
+private fun m4Civil(day: LocalDate): JSONObject =
+    JSONObject()
+        .put(
+            "date",
+            JSONObject()
+                .put("year", day.year)
+                .put("month", day.monthValue)
+                .put("day", day.dayOfMonth),
+        ).put("time", JSONObject())
 
 private fun m4Date(json: JSONObject): LocalDate = LocalDate.of(json.getInt("year"), json.getInt("month"), json.getInt("day"))
 
-private fun m4CheckCivil(value: JSONObject, name: String, instant: Instant, offset: ZoneOffset) {
+private fun m4CheckCivil(
+    value: JSONObject,
+    name: String,
+    instant: Instant,
+    offset: ZoneOffset,
+) {
     if (!value.has(name)) return
     val civil = value.getJSONObject(name)
     val time = civil.getJSONObject("time")
-    val local = LocalDateTime.of(m4Date(civil.getJSONObject("date")), java.time.LocalTime.of(
-        time.optInt("hours"), time.optInt("minutes"), time.optInt("seconds"), time.optInt("nanos"),
-    ))
+    val local =
+        LocalDateTime.of(
+            m4Date(civil.getJSONObject("date")),
+            java.time.LocalTime.of(
+                time.optInt("hours"),
+                time.optInt("minutes"),
+                time.optInt("seconds"),
+                time.optInt("nanos"),
+            ),
+        )
     require(local == instant.atOffset(offset).toLocalDateTime()) { "M4 inconsistent civil timestamp" }
 }
 
-internal fun m4StepCount(point: JSONObject, day: LocalDate): Long? {
+internal fun m4StepCount(
+    point: JSONObject,
+    day: LocalDate,
+): Long? {
     require(m4Date(point.getJSONObject("civilStartTime").getJSONObject("date")) == day)
     require(m4Date(point.getJSONObject("civilEndTime").getJSONObject("date")) == day.plusDays(1))
     if (!point.has("steps")) return null
@@ -158,7 +218,11 @@ internal fun m4StepCount(point: JSONObject, day: LocalDate): Long? {
     return count.toLong()
 }
 
-internal fun m4Decode(metric: M4Metric, window: M4Window, points: List<JSONObject>): M4Batch {
+internal fun m4Decode(
+    metric: M4Metric,
+    window: M4Window,
+    points: List<JSONObject>,
+): M4Batch {
     val eligible = mutableListOf<M4Observation>()
     var samsung = 0
     var other = 0
@@ -183,26 +247,33 @@ internal fun m4Decode(metric: M4Metric, window: M4Window, points: List<JSONObjec
     return M4Batch(unique, invalid + outside + eligible.size - unique.size, samsung, other, invalid)
 }
 
-internal fun m4Observation(metric: M4Metric, point: JSONObject): M4Observation = when (metric) {
-    M4Metric.OXYGEN -> {
-        val payload = point.getJSONObject("oxygenSaturation")
-        val sample = payload.getJSONObject("sampleTime")
-        val time = Instant.parse(sample.getString("physicalTime"))
-        val offset = m4Offset(sample.getString("utcOffset"))
-        m4CheckCivil(sample, "civilTime", time, offset)
-        M4Observation(metric, time, time, offset, offset, m4Number(payload, "percentage"))
+internal fun m4Observation(
+    metric: M4Metric,
+    point: JSONObject,
+): M4Observation =
+    when (metric) {
+        M4Metric.OXYGEN -> {
+            val payload = point.getJSONObject("oxygenSaturation")
+            val sample = payload.getJSONObject("sampleTime")
+            val time = Instant.parse(sample.getString("physicalTime"))
+            val offset = m4Offset(sample.getString("utcOffset"))
+            m4CheckCivil(sample, "civilTime", time, offset)
+            M4Observation(metric, time, time, offset, offset, m4Number(payload, "percentage"))
+        }
+        M4Metric.ENERGY -> {
+            val payload = point.getJSONObject("activeEnergyBurned")
+            val interval = payload.getJSONObject("interval")
+            val start = Instant.parse(interval.getString("startTime"))
+            val end = Instant.parse(interval.getString("endTime"))
+            val startOffset = m4Offset(interval.getString("startUtcOffset"))
+            val endOffset = m4Offset(interval.getString("endUtcOffset"))
+            m4CheckCivil(interval, "civilStartTime", start, startOffset)
+            m4CheckCivil(interval, "civilEndTime", end, endOffset)
+            M4Observation(metric, start, end, startOffset, endOffset, m4Number(payload, "kcal"))
+        }
     }
-    M4Metric.ENERGY -> {
-        val payload = point.getJSONObject("activeEnergyBurned")
-        val interval = payload.getJSONObject("interval")
-        val start = Instant.parse(interval.getString("startTime"))
-        val end = Instant.parse(interval.getString("endTime"))
-        val startOffset = m4Offset(interval.getString("startUtcOffset"))
-        val endOffset = m4Offset(interval.getString("endUtcOffset"))
-        m4CheckCivil(interval, "civilStartTime", start, startOffset)
-        m4CheckCivil(interval, "civilEndTime", end, endOffset)
-        M4Observation(metric, start, end, startOffset, endOffset, m4Number(payload, "kcal"))
-    }
-}
 
-private fun m4Number(payload: JSONObject, key: String): Double = (payload.get(key) as? Number ?: error("M4 numeric field required")).toDouble()
+private fun m4Number(
+    payload: JSONObject,
+    key: String,
+): Double = (payload.get(key) as? Number ?: error("M4 numeric field required")).toDouble()

@@ -129,7 +129,9 @@ private fun BridgeTabContent(
                 BridgeTab.SOURCES -> {
                     val context = androidx.compose.ui.platform.LocalContext.current
                     androidx.compose.material3.TextButton(
-                        onClick = { context.startActivity(android.content.Intent(context, M4CloudActivity::class.java)) },
+                        onClick = {
+                            context.startActivity(android.content.Intent(context, M4CloudActivity::class.java))
+                        },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     ) { Text("Google Health cloud") }
                     BridgeSources(model.manual, model.actions, model.sync)

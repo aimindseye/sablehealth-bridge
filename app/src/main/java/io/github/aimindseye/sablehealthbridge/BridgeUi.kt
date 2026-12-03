@@ -254,10 +254,12 @@ internal fun PrivacyScreen(back: () -> Unit) {
                     BuildConfig.SOURCE_REVISION,
             )
             Text(
-                "Sleep authorization remains separate. Optional Google Health cloud sync requests read-only activity and measurement access. " +
+                "Sleep authorization remains separate. " +
+                    "Optional Google Health cloud sync requests read-only activity and measurement access. " +
                     "SpO₂ and active calories require explicit Health Connect consent; imports are insert-only. " +
                     "The Bridge stores an opaque import journal, aggregate status and daily steps cache locally. " +
-                    "The signed Sable Health app may read that cache. No tokens, raw cloud payloads, analytics or separate backend.",
+                    "The signed Sable Health app may read that cache. " +
+                    "No tokens, raw cloud payloads, analytics or separate backend.",
             )
             Text(
                 "Sleep read access detects overlaps. Manual import requires review. Automatic sync is opt-in and " +

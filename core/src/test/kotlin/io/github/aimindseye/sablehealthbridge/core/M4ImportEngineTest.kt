@@ -13,7 +13,9 @@ class M4ImportEngineTest {
     private val oxygen = M4Observation(M4Metric.OXYGEN, start, start, ZoneOffset.UTC, ZoneOffset.UTC, 96.0)
     private val energy = M4Observation(M4Metric.ENERGY, start, start.plusSeconds(60), ZoneOffset.UTC, ZoneOffset.UTC, 1.5)
 
-    private class Ports(private val binding: String) : M4ImportPorts {
+    private class Ports(
+        private val binding: String,
+    ) : M4ImportPorts {
         val entries = mutableMapOf<String, M4Entry>()
         val local = mutableListOf<M4Local>()
         var writes = 0
@@ -23,21 +25,32 @@ class M4ImportEngineTest {
         var failRead = false
         var stopAfterReserve = false
         var stopped = false
-        override suspend fun guard() { check(!stopped) }
+
+        override suspend fun guard() {
+            check(!stopped)
+        }
+
         override suspend fun read(points: List<M4Observation>): List<M4Local> {
             reads++
             check(!failRead)
             return if (loseReadback && writes > 0) emptyList() else local.toList()
         }
+
         override fun journal(key: String): M4Entry? = entries[key]
+
         override fun reserve(entries: List<M4Entry>) {
             check(entries.all { it.state == M4Journal.RESERVED && this.entries[it.key] == null })
             entries.forEach { this.entries[it.key] = it }
             if (stopAfterReserve) stopped = true
         }
+
         override fun confirm(entries: List<M4Entry>) {
-            entries.forEach { check(m4JournalTransition(this.entries[it.key], it)); this.entries[it.key] = it }
+            entries.forEach {
+                check(m4JournalTransition(this.entries[it.key], it))
+                this.entries[it.key] = it
+            }
         }
+
         override suspend fun insert(points: List<M4Observation>) {
             check(points.all { entries[it.key(binding)]?.state == M4Journal.RESERVED })
             writes += points.size
@@ -48,17 +61,26 @@ class M4ImportEngineTest {
 
     private fun <T> run(block: suspend () -> T): T {
         var outcome: Result<T>? = null
-        block.startCoroutine(object : Continuation<T> {
-            override val context = EmptyCoroutineContext
-            override fun resumeWith(result: Result<T>) { outcome = result }
-        })
+        block.startCoroutine(
+            object : Continuation<T> {
+                override val context = EmptyCoroutineContext
+
+                override fun resumeWith(result: Result<T>) {
+                    outcome = result
+                }
+            },
+        )
         return requireNotNull(outcome).getOrThrow()
     }
 
     @Test fun idempotent() {
         val p = Ports(binding)
         check(run { m4Import(listOf(oxygen), binding, p) }.inserted == 1)
-        check(p.entries.values.single().state == M4Journal.CONFIRMED)
+        check(
+            p.entries.values
+                .single()
+                .state == M4Journal.CONFIRMED,
+        )
         check(run { m4Import(listOf(oxygen), binding, p) }.existing == 1)
         check(p.writes == 1)
         p.local.clear()
@@ -70,7 +92,11 @@ class M4ImportEngineTest {
         val p = Ports(binding)
         p.failWrite = true
         check(run { m4Import(listOf(oxygen), binding, p) }.uncertain)
-        check(p.entries.values.single().state == M4Journal.RESERVED)
+        check(
+            p.entries.values
+                .single()
+                .state == M4Journal.RESERVED,
+        )
         p.failWrite = false
         check(run { m4Import(listOf(oxygen), binding, p) }.existing == 1)
         check(p.writes == 1)
@@ -91,7 +117,12 @@ class M4ImportEngineTest {
         p.failRead = false
         p.stopAfterReserve = true
         check(runCatching { run { m4Import(listOf(oxygen), binding, p) } }.isFailure)
-        check(p.entries.values.single().state == M4Journal.RESERVED && p.writes == 0)
+        check(
+            p.entries.values
+                .single()
+                .state == M4Journal.RESERVED &&
+                p.writes == 0,
+        )
         p.stopped = false
         check(run { m4Import(listOf(oxygen), binding, p) }.held == 1)
         check(p.writes == 0)

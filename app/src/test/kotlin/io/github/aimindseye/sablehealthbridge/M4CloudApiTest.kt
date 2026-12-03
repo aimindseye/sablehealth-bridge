@@ -12,7 +12,15 @@ import java.time.LocalDate
 @RunWith(RobolectricTestRunner::class)
 class M4CloudApiTest {
     private val window = M4Window(Instant.parse("2026-01-01T00:00:00Z"), Instant.parse("2026-01-02T00:00:00Z"))
-    private fun oxygen() = JSONObject("""{"dataSource":{"platform":"FITBIT","device":{"displayName":"Fitbit Air"},"recordingMethod":"PASSIVELY_MEASURED"},"oxygenSaturation":{"percentage":96.1,"sampleTime":{"physicalTime":"2026-01-01T05:00:00Z","utcOffset":"-18000s","civilTime":{"date":{"year":2026,"month":1,"day":1},"time":{}}}}}""")
+
+    private fun oxygen() =
+        JSONObject(
+            """{"dataSource":{"platform":"FITBIT","device":{"displayName":"Fitbit Air"},""" +
+                """"recordingMethod":"PASSIVELY_MEASURED"},"oxygenSaturation":{"percentage":96.1,""" +
+                """"sampleTime":{"physicalTime":"2026-01-01T05:00:00Z","utcOffset":"-18000s",""" +
+                """"civilTime":{"date":{"year":2026,"month":1,"day":1},"time":{}}}}}""",
+        )
+
     @Test fun envelope() {
         check(m4Envelope(JSONObject("{}"), "dataPoints").points.isEmpty())
         check(m4Envelope(JSONObject("""{"dataPoints":[{}],"nextPageToken":"next"}"""), "dataPoints").next == "next")
@@ -22,6 +30,7 @@ class M4CloudApiTest {
         check(runCatching { m4Envelope(JSONObject("""{"error":{}}"""), "dataPoints") }.isFailure)
         check(runCatching { m4Envelope(JSONObject("""{"nextPageToken":9}"""), "dataPoints") }.isFailure)
     }
+
     @Test fun oxygenSourceAndTime() {
         val valid = oxygen()
         check(m4Decode(M4Metric.OXYGEN, window, listOf(valid)).records.single().value == 96.1)
@@ -33,13 +42,23 @@ class M4CloudApiTest {
         val conflict = oxygen().apply { getJSONObject("oxygenSaturation").put("percentage", 91.0) }
         check(m4Decode(M4Metric.OXYGEN, window, listOf(valid, conflict)).records.isEmpty())
     }
+
     @Test fun intervalAndRollup() {
-        val energy = JSONObject("""{"activeEnergyBurned":{"kcal":1.25,"interval":{"startTime":"2026-01-01T05:00:00Z","endTime":"2026-01-01T05:01:00Z","startUtcOffset":"-18000s","endUtcOffset":"-18000s"}}}""")
+        val energy =
+            JSONObject(
+                """{"activeEnergyBurned":{"kcal":1.25,"interval":{"startTime":"2026-01-01T05:00:00Z",""" +
+                    """"endTime":"2026-01-01T05:01:00Z","startUtcOffset":"-18000s",""" +
+                    """"endUtcOffset":"-18000s"}}}""",
+            )
         check(m4Observation(M4Metric.ENERGY, energy).value == 1.25)
         check(m4ListUrl(M4Metric.ENERGY, window, "a+b", java.time.ZoneOffset.UTC).contains("pageToken=a%2Bb"))
         check(m4ListUrl(M4Metric.OXYGEN, window, null, java.time.ZoneOffset.UTC).contains("oxygen_saturation.sample_time.physical_time"))
         val day = LocalDate.parse("2026-01-01")
-        val point = JSONObject("""{"civilStartTime":{"date":{"year":2026,"month":1,"day":1}},"civilEndTime":{"date":{"year":2026,"month":1,"day":2}},"steps":{"countSum":"0"}}""")
+        val point =
+            JSONObject(
+                """{"civilStartTime":{"date":{"year":2026,"month":1,"day":1}},""" +
+                    """"civilEndTime":{"date":{"year":2026,"month":1,"day":2}},"steps":{"countSum":"0"}}""",
+            )
         check(m4StepCount(point, day) == 0L)
         point.remove("steps")
         check(m4StepCount(point, day) == null)

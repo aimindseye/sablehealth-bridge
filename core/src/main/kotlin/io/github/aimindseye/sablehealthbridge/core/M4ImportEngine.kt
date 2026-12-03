@@ -1,7 +1,11 @@
 package io.github.aimindseye.sablehealthbridge.core
 
 /** The journal stores opaque identities, not source payloads. Reservations survive process death. */
-data class M4Entry(val key: String, val fingerprint: String, val state: M4Journal)
+data class M4Entry(
+    val key: String,
+    val fingerprint: String,
+    val state: M4Journal,
+)
 
 data class M4ImportReport(
     val inserted: Int = 0,
@@ -37,20 +41,39 @@ suspend fun m4Import(
 ): M4ImportReport {
     val eligible = m4Unique(points)
     var report = M4ImportReport(held = points.size - eligible.size)
+    val importer = M4ChunkImporter(binding, ports, energyQualified)
     for (chunk in eligible.chunked(M4_WRITE_BATCH)) {
+        report = importer.run(chunk, report)
+        if (report.uncertain) break
+    }
+    return report
+}
+
+private class M4ChunkImporter(
+    private val binding: String,
+    private val ports: M4ImportPorts,
+    private val energyQualified: Boolean,
+) {
+    suspend fun run(
+        chunk: List<M4Observation>,
+        previousReport: M4ImportReport,
+    ): M4ImportReport {
         ports.guard()
         val local = ports.read(chunk)
         val pending = mutableListOf<M4Observation>()
         val verified = mutableListOf<M4Entry>()
+        var report = previousReport
         for (point in chunk) {
             val entry = point.entry(binding, M4Journal.RESERVED)
             val previous = ports.journal(entry.key)
-            when (
-                m4Decision(
-                    point, local, binding, previous?.state ?: M4Journal.ABSENT,
-                    previous == null || previous.fingerprint == entry.fingerprint, energyQualified,
+            val context =
+                M4DecisionContext(
+                    binding,
+                    previous?.state ?: M4Journal.ABSENT,
+                    previous == null || previous.fingerprint == entry.fingerprint,
+                    energyQualified,
                 )
-            ) {
+            when (m4Decision(point, local, context)) {
                 M4Decision.INSERT -> pending.add(point)
                 M4Decision.EXISTING -> verified.add(entry.copy(state = M4Journal.CONFIRMED))
                 else -> report = report.copy(held = report.held + 1)
@@ -59,12 +82,18 @@ suspend fun m4Import(
         ports.guard()
         if (verified.isNotEmpty()) ports.confirm(verified)
         report = report.copy(existing = report.existing + verified.size)
-        if (pending.isNotEmpty()) {
-            val reservations = pending.map { it.entry(binding, M4Journal.RESERVED) }
-            ports.reserve(reservations)
-            ports.guard()
-            // Do not catch and retry an uncertain IPC. A reserved record is never blindly recreated.
-            val after = try {
+        return if (pending.isEmpty()) report else submit(pending, report)
+    }
+
+    private suspend fun submit(
+        pending: List<M4Observation>,
+        report: M4ImportReport,
+    ): M4ImportReport {
+        ports.reserve(pending.map { it.entry(binding, M4Journal.RESERVED) })
+        ports.guard()
+        // Never retry an uncertain submission. Reservation survives process death.
+        val after =
+            try {
                 ports.insert(pending)
                 ports.guard()
                 ports.read(pending)
@@ -73,29 +102,40 @@ suspend fun m4Import(
             } catch (_: Exception) {
                 return report.copy(held = report.held + pending.size, uncertain = true)
             }
-            val confirmed = pending.filter { point ->
-                val key = point.key(binding)
-                val matching = after.filter { point.overlaps(it.observation) || it.ownKey == key }
-                matching.size == 1 && matching.single().exact &&
-                    matching.single().ownKey == key && matching.single().observation == point
-            }
-            ports.guard()
-            ports.confirm(confirmed.map { it.entry(binding, M4Journal.CONFIRMED) })
-            report = report.copy(inserted = report.inserted + confirmed.size)
-            if (confirmed.size != pending.size) {
-                return report.copy(held = report.held + pending.size - confirmed.size, uncertain = true)
-            }
-        }
+        val confirmed = pending.filter { point -> confirmed(point, after) }
+        ports.guard()
+        ports.confirm(confirmed.map { it.entry(binding, M4Journal.CONFIRMED) })
+        return report.copy(
+            inserted = report.inserted + confirmed.size,
+            held = report.held + pending.size - confirmed.size,
+            uncertain = confirmed.size != pending.size,
+        )
     }
-    return report
+
+    private fun confirmed(
+        point: M4Observation,
+        after: List<M4Local>,
+    ): Boolean {
+        val key = point.key(binding)
+        val matching = after.filter { point.overlaps(it.observation) || it.ownKey == key }.singleOrNull()
+        val sameRecord = matching?.ownKey == key && matching.observation == point
+        return sameRecord && matching?.exact == true
+    }
 }
 
-fun M4Observation.entry(binding: String, state: M4Journal): M4Entry = M4Entry(key(binding), fingerprint(binding), state)
+fun M4Observation.entry(
+    binding: String,
+    state: M4Journal,
+): M4Entry = M4Entry(key(binding), fingerprint(binding), state)
 
 /** Persist only transitions for a matching fingerprint. No deletion, reset, or automatic updates. */
-fun m4JournalTransition(previous: M4Entry?, next: M4Entry): Boolean {
-    if (next.state == M4Journal.ABSENT) return false
-    if (previous == null) return true
-    if (previous.key != next.key || previous.fingerprint != next.fingerprint) return false
-    return next.state == M4Journal.CONFIRMED && previous.state != M4Journal.ABSENT
-}
+fun m4JournalTransition(
+    previous: M4Entry?,
+    next: M4Entry,
+): Boolean =
+    when {
+        next.state == M4Journal.ABSENT -> false
+        previous == null -> true
+        previous.key != next.key || previous.fingerprint != next.fingerprint -> false
+        else -> next.state == M4Journal.CONFIRMED && previous.state != M4Journal.ABSENT
+    }
