@@ -7,12 +7,14 @@ import androidx.health.connect.client.records.OxygenSaturationRecord
 import androidx.health.connect.client.records.Record
 import androidx.health.connect.client.request.ReadRecordsRequest
 
+internal typealias M4EnergyPage = Pair<List<ActiveCaloriesBurnedRecord>, String?>
+
 internal interface M4HealthGateway {
     suspend fun permissions(): Set<String>
 
     suspend fun oxygen(request: ReadRecordsRequest<OxygenSaturationRecord>): Pair<List<OxygenSaturationRecord>, String?>
 
-    suspend fun energy(request: ReadRecordsRequest<ActiveCaloriesBurnedRecord>): Pair<List<ActiveCaloriesBurnedRecord>, String?>
+    suspend fun energy(request: ReadRecordsRequest<ActiveCaloriesBurnedRecord>): M4EnergyPage
 
     suspend fun insert(records: List<Record>)
 }
