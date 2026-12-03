@@ -2,6 +2,11 @@
 """Static intent and permission guard. Merged release manifest still requires review."""
 from pathlib import Path
 import xml.etree.ElementTree as ET
+import sys
+
+# Also support runpy.run_path() from the repository test suite.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from m4_manifest_contract import M4_PERMISSIONS, validate as validate_m4_manifest
 
 root = Path(__file__).resolve().parent.parent
 manifest = ET.parse(root / 'app/src/main/AndroidManifest.xml').getroot()
@@ -13,6 +18,9 @@ expected.update({'android.permission.BLUETOOTH_SCAN', 'android.permission.BLUETO
 # Explicit, separately consented native ring import. No additional Google scope.
 expected.update({'android.permission.health.READ_STEPS', 'android.permission.health.WRITE_STEPS',
                  'android.permission.health.READ_HEART_RATE', 'android.permission.health.WRITE_HEART_RATE'})
+# M4: exact, separately consented SpO2/active energy permissions and signed summary IPC.
+expected.update(M4_PERMISSIONS)
+validate_m4_manifest(manifest)
 actual = [node.attrib[ns + 'name'] for node in manifest.findall('uses-permission')]
 assert set(actual) == expected and len(actual) == len(expected)
 scan = [node for node in manifest.findall('uses-permission')

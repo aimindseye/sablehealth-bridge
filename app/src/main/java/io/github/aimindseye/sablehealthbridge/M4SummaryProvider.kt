@@ -40,7 +40,7 @@ class M4SummaryProvider : ContentProvider() {
         for (cached in state.cached()) {
             val summary = cached.summary
             val freshness = if (cached.status == M4Status.COMPLETE) summary.freshness(Instant.now()) else M4Freshness.STALE
-            cursor.addRow(arrayOf(1, "steps", summary.day.toString(), summary.zone, "GOOGLE_DEFAULT_RECONCILED", "count",
+            cursor.addRow(arrayOf<Any?>(1, "steps", summary.day.toString(), summary.zone, "GOOGLE_DEFAULT_RECONCILED", "count",
                 summary.retrieved.toString(), summary.steps, freshness.name, cached.status.name, state.lastSuccess()))
         }
         return cursor
