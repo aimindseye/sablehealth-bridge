@@ -4,7 +4,6 @@ import io.github.aimindseye.sablehealthbridge.core.M4Metric
 import io.github.aimindseye.sablehealthbridge.core.m4Import
 import io.github.aimindseye.sablehealthbridge.core.m4Window
 
-private const val INITIAL_DAYS = 14L
 private const val RECENT_DAYS = 7L
 private const val LAST_SUMMARY_DAY = 6L
 private const val ACCOUNT_CHECK_MS = 120000L
@@ -29,9 +28,10 @@ internal class M4RunSession(
         checkAccount()
         val now = ports.now()
         val zone = ports.zone()
-        val window = m4Window(now, zone, if (consent.initial) INITIAL_DAYS else RECENT_DAYS)
-        val oxygen = ports.batch(M4Metric.OXYGEN, window, zone)
-        val energy = ports.batch(M4Metric.ENERGY, window, zone)
+        val window = m4Window(now, zone, RECENT_DAYS)
+        val empty = M4Batch(emptyList(), 0, 0, 0)
+        val oxygen = if (consent.oxygen) ports.batch(M4Metric.OXYGEN, window, zone) else empty
+        val energy = if (consent.energy) ports.batch(M4Metric.ENERGY, window, zone) else empty
         val today = now.atZone(zone).toLocalDate()
         val summaries = (0L..LAST_SUMMARY_DAY).map { ports.steps(today.minusDays(it), zone, ports.now()) }
         checkAccount()

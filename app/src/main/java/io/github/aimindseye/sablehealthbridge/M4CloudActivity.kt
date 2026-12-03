@@ -169,6 +169,10 @@ internal fun M4CloudScreen(
             Text(foreground.message)
             Text(foreground.status, style = MaterialTheme.typography.bodySmall)
             if (!foreground.enabled) {
+                Text(
+                    "Read-only activity and measurements. Sleep authorization is separate.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
                 val connectLabel = if (foreground.connected) "Reconnect" else "Authorize read access"
                 M4Button(connectLabel, !foreground.busy, foreground::connect)
                 M4Button(

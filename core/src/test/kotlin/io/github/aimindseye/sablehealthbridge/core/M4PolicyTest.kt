@@ -31,7 +31,12 @@ class M4PolicyTest {
 
     @Test fun authorization() {
         check(m4ScopeAccepted(m4Scopes, "token"))
-        check(m4ScopeAccepted(m4Scopes + SLEEP_SCOPE, "token"))
+        check(!m4ScopeAccepted(m4Scopes + SLEEP_SCOPE, "token"))
+        check(!scopeAccepted(m4Scopes + SLEEP_SCOPE, "token"))
+        check(scopeAccepted(setOf(SLEEP_SCOPE), "token"))
+        check(!scopeAccepted(m4Scopes, "token"))
+        check(!m4ScopeAccepted(setOf(SLEEP_SCOPE), "token"))
+        check(!m4ScopeAccepted(m4Scopes, "invalid token"))
         check(!m4ScopeAccepted(setOf(M4_METRICS_SCOPE), "token"))
         check(!m4ScopeAccepted(m4Scopes + "write", "token"))
         check(!m4ScopeAccepted(m4Scopes, null))

@@ -36,8 +36,9 @@ class M4RunSessionTest {
         runBlocking {
             val consent = state.enable(ports.binding, false, false)
             val result = M4RunSession(state, consent, ports).execute {}
-            check(result.status == M4Status.COMPLETE && result.held == 2)
+            check(result.status == M4Status.COMPLETE && result.held == 0)
             check(ports.stores == 0 && state.cacheStore.cached().size == 7)
+            check(ports.queried.isEmpty())
         }
 
     @Test
@@ -47,6 +48,7 @@ class M4RunSessionTest {
             val result = M4RunSession(state, consent, ports).execute {}
             check(result.status == M4Status.COMPLETE && result.inserted == 2)
             check(ports.stores == 2 && ports.local.size == 2)
+            check(ports.queried == listOf(M4Metric.OXYGEN, M4Metric.ENERGY))
         }
 
     @Test
@@ -73,6 +75,7 @@ class M4RunSessionTest {
             val result = runCatching { M4RunSession(state, consent, ports).execute {} }
             check((result.exceptionOrNull() as M4Pause).status == M4Status.UNCERTAIN)
             check(state.cacheStore.cached().isEmpty() && ports.stores == 1)
+            check(ports.queried == listOf(M4Metric.OXYGEN))
         }
 
     private class Ports : M4RunPorts {
@@ -80,6 +83,7 @@ class M4RunSessionTest {
         var invalid = false
         var persist = true
         var stores = 0
+        val queried = mutableListOf<M4Metric>()
         private val time = Instant.parse("2026-01-02T01:00:00Z")
         val local = mutableListOf<M4Local>()
         private val journal = mutableMapOf<String, M4Entry>()
@@ -97,6 +101,12 @@ class M4RunSessionTest {
             window: M4Window,
             zone: ZoneId,
         ): M4Batch {
+            queried.add(metric)
+            check(
+                window ==
+                    io.github.aimindseye.sablehealthbridge.core
+                        .m4Window(time, zone, 7),
+            )
             val start = time.minusSeconds(120)
             val end = if (metric == M4Metric.OXYGEN) start else time.minusSeconds(60)
             val value = if (metric == M4Metric.OXYGEN) 96.0 else 1.5

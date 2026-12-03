@@ -17,8 +17,7 @@ fun m4ScopeAccepted(
 ): Boolean =
     !access.isNullOrBlank() &&
         access.none(Char::isWhitespace) &&
-        scopes.containsAll(m4Scopes) &&
-        (scopes.toSet() - m4Scopes - SLEEP_SCOPE).isEmpty()
+        scopes.toSet() == m4Scopes
 
 private const val MAX_OFFSET = 64800
 private const val MAX_OXYGEN = 100.0

@@ -34,7 +34,11 @@ private const val M4_INTERVAL_MINUTES = 30L
 
 internal fun m4Request(): AuthorizationRequest {
     val scopes = m4Scopes.map(::Scope)
-    return AuthorizationRequest.builder().setRequestedScopes(scopes).build()
+    return AuthorizationRequest
+        .builder()
+        .setRequestedScopes(scopes)
+        .setOptOutIncludingGrantedScopes(true)
+        .build()
 }
 
 internal fun m4Schedule(
