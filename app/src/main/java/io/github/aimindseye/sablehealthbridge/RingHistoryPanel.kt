@@ -27,7 +27,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 
 private const val MAX_HISTORY_DAYS = 7
-private const val MAX_SLEEP_PREVIEW_DAYS = 8
 
 @Composable
 internal fun RingHistoryPanel(
@@ -125,24 +124,28 @@ private fun RingHistoryReview(
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("${result.battery.percent}% battery · ${if (result.battery.charging) "Charging" else "Not charging"}")
-            Text("Firmware: ${result.firmware}")
+            Text("Firmware: ${result.firmware}", style = MaterialTheme.typography.bodySmall)
             Text("Day: ${result.day.day.date} · ${result.day.day.zone.id}")
             if (result.stepsComplete) {
                 Text("Steps: ${result.day.steps.sumOf { it.steps }} · ${result.day.steps.size} slots")
             } else {
                 Text("Steps: Unverified")
             }
-            val pulseLabel = if (result.pulseComplete) "${result.day.pulse.size} stored samples" else "Unverified"
-            Text("Heart rate: $pulseLabel")
-            Text("Sleep: ${result.sleep?.size?.toString() ?: "Unverified"} day records (preview only)")
-            result.sleep?.take(MAX_SLEEP_PREVIEW_DAYS)?.forEach { day ->
+            Text("Heart rate: ${ringPulseSummary(result)}")
+            val sleep = result.sleep?.filter { it.daysAgo == daysAgo }
+            Text("Sleep: ${sleep?.size?.toString() ?: "Unverified"} selected-day records (preview only)")
+            sleep?.forEach { day ->
                 Text("${day.daysAgo}d ago · ${day.phases.sumOf { it.minutes }} stage minutes")
             }
-            Text("Oxygen: ${result.oxygen?.size?.toString() ?: "Unverified"} hourly ranges (preview only)")
-            result.oxygen?.filter { it.daysAgo == daysAgo }?.takeIf { it.isNotEmpty() }?.let { hours ->
+            val oxygen = result.oxygen?.filter { it.daysAgo == daysAgo }
+            Text("Oxygen: ${oxygen?.size?.toString() ?: "Unverified"} selected-day ranges (preview only)")
+            oxygen?.takeIf { it.isNotEmpty() }?.let { hours ->
                 Text("Selected day: ${hours.minOf { it.min }}–${hours.maxOf { it.max }}% stored range")
             }
-            Text("Compare the day, clock basis and measurements with Gadgetbridge before importing.")
+            Text(
+                "Compare the day, clock basis and measurements with Gadgetbridge before importing.",
+                style = MaterialTheme.typography.bodySmall,
+            )
             Row {
                 Checkbox(
                     checked = confirmed,
