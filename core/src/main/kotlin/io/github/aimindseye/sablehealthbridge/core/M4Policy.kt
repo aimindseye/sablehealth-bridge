@@ -114,7 +114,10 @@ fun m4Hash(vararg fields: String): String {
 fun M4Observation.key(binding: String): String =
     "m4-v1-" + m4Hash(binding, "FITBIT", "Fitbit Air", metric.wire, start.toString(), end.toString())
 
-fun M4Observation.fingerprint(binding: String): String = m4Hash(key(binding), startOffset.id, endOffset.id, value.toString())
+fun M4Observation.fingerprint(binding: String): String {
+    val identity = key(binding)
+    return m4Hash(identity, startOffset.id, endOffset.id, value.toString())
+}
 
 fun M4Observation.overlaps(other: M4Observation): Boolean =
     metric == other.metric &&

@@ -53,8 +53,7 @@ class M4SummaryProvider : ContentProvider() {
         sortOrder: String?,
     ): Cursor {
         authorize(uri)
-        require(selection == null && selectionArgs == null && sortOrder == null)
-        require(projection == null || projection.toList() == summaryColumns.toList())
+        m4ValidateSummaryQuery(projection, selection, selectionArgs, sortOrder)
         return m4SummaryCursor(M4State(requireNotNull(context)), Instant.now())
     }
 
@@ -80,6 +79,16 @@ class M4SummaryProvider : ContentProvider() {
         selection: String?,
         selectionArgs: Array<out String>?,
     ): Int = throw UnsupportedOperationException("Read only")
+}
+
+internal fun m4ValidateSummaryQuery(
+    projection: Array<out String>?,
+    selection: String?,
+    selectionArgs: Array<out String>?,
+    sortOrder: String?,
+) {
+    require(selection == null && selectionArgs == null && sortOrder == null)
+    require(projection == null || projection.toList() == summaryColumns.toList())
 }
 
 internal fun m4SummaryCursor(

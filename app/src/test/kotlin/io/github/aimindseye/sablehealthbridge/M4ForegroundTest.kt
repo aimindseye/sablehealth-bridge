@@ -154,6 +154,23 @@ class M4ForegroundTest {
         check(state.current()?.oxygen == true && state.current()?.energy == false)
     }
 
+    @Test
+    fun currentStatusUsesCachedSummaryAndCompletedRun() {
+        preview()
+        screen.enable(false, false)
+        val consent = requireNotNull(state.current())
+        val now = Instant.now()
+        val summary = M4Summary(LocalDate.parse("2026-01-01"), "UTC", 42L, now)
+        state.cacheStore.save(consent, listOf(summary))
+        state.report(consent, M4Report(M4Status.COMPLETE, now.toEpochMilli(), 1, 2, 3, 0, 0))
+        screen.refresh()
+        check(screen.status.contains("Provider steps") && screen.status.contains("42"))
+        check(screen.history.contains("COMPLETE") && screen.history.contains("1 inserted"))
+        screen.disconnect()
+        screen.refresh()
+        check(screen.status.contains("No available summary"))
+    }
+
     private class Ports : M4ForegroundPorts {
         var generation = 0L
         var binding = "a".repeat(64)

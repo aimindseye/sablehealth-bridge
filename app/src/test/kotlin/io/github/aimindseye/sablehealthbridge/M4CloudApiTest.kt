@@ -69,4 +69,31 @@ class M4CloudApiTest {
         check(m4StepCount(point, day) == null)
         check(runCatching { m4StepCount(point, day.plusDays(1)) }.isFailure)
     }
+
+    @Test
+    fun envelopesRejectOversizeAndWrongSchema() {
+        val large = org.json.JSONArray()
+        repeat(1001) { large.put(JSONObject()) }
+        val envelope = JSONObject().put("dataPoints", large)
+        check(runCatching { m4Envelope(envelope, "dataPoints") }.isFailure)
+        check(runCatching { m4Envelope(JSONObject(), "unknownType") }.isFailure)
+        val noContinuation = JSONObject().put("nextPageToken", "")
+        check(m4Envelope(noContinuation, "dataPoints").next == null)
+    }
+
+    @Test
+    fun outOfWindowForeignAndNonNumericSamplesAreHeld() {
+        val outside = M4Window(window.end, window.end.plusSeconds(86400))
+        val batch = m4Decode(M4Metric.OXYGEN, outside, listOf(oxygen()))
+        check(batch.records.isEmpty() && batch.held == 1)
+        val samsung =
+            oxygen().apply {
+                getJSONObject("dataSource")
+                    .put("platform", "HEALTH_CONNECT")
+                    .put("application", JSONObject().put("packageName", "com.sec.android.app.shealth"))
+            }
+        val wrongType = oxygen().apply { getJSONObject("oxygenSaturation").put("percentage", "96.1") }
+        val held = m4Decode(M4Metric.OXYGEN, window, listOf(samsung, wrongType))
+        check(held.records.isEmpty() && held.samsung == 1 && held.invalid == 1)
+    }
 }

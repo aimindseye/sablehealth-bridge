@@ -119,7 +119,10 @@ class M4RunSessionTest {
             return object : M4ImportPorts {
                 override suspend fun guard() = checkAccount()
 
-                override suspend fun read(points: List<M4Observation>): List<M4Local> = local.filter { it.observation.metric == metric }
+                override suspend fun read(points: List<M4Observation>): List<M4Local> {
+                    val records = local.filter { it.observation.metric == metric }
+                    return records
+                }
 
                 override fun journal(key: String) = journal[key]
 

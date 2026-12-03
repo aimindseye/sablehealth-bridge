@@ -86,6 +86,34 @@ class M4TransportTest {
         check(runCatching { m4ReadBounded(ByteArrayInputStream(ByteArray(limit + 1))) }.isFailure)
     }
 
+    @Test
+    fun nonEmptyRollupAndMalformedRollupAreDistinct() {
+        val point =
+            """{"civilStartTime":{"date":{"year":2026,"month":1,"day":1}},""" +
+                """"civilEndTime":{"date":{"year":2026,"month":1,"day":2}},"steps":{"countSum":"42"}}"""
+        responses.add(200 to """{"rollupDataPoints":[$point]}""")
+        check(api.steps(day, ZoneOffset.UTC, now).steps == 42L)
+        responses.add(200 to """{"rollupDataPoints":[$point,$point]}""")
+        check(runCatching { api.steps(day, ZoneOffset.UTC, now) }.isFailure)
+        responses.add(200 to """{"rollupDataPoints":[$point],"nextPageToken":"more"}""")
+        check(runCatching { api.steps(day, ZoneOffset.UTC, now) }.isFailure)
+        responses.add(200 to """{"rollupDataPoints":[${point.replace("\"42\"", "42")}]}""")
+        check(runCatching { api.steps(day, ZoneOffset.UTC, now) }.isFailure)
+        check(calls.all { it.closed })
+    }
+
+    @Test
+    fun samsungPaginationAndForeignSourceAttribution() {
+        val source = """"dataSource":{"platform":"HEALTH_CONNECT","application":{}},"steps":{}"""
+        responses.add(200 to """{"dataPoints":[{$source}],"nextPageToken":"more"}""")
+        responses.add(200 to """{"dataPoints":[{"steps":{}}]}""")
+        responses.add(200 to """{"dataPoints":[{"dailyOxygenSaturation":{}}]}""")
+        check(api.samsungPresence(window, ZoneOffset.UTC) == (0 to 0))
+        check(calls[1].url.query.contains("pageToken=more"))
+        responses.add(200 to """{"dataPoints":[{}]}""")
+        check(runCatching { api.samsungPresence(window, ZoneOffset.UTC) }.isFailure)
+    }
+
     private class Connection(
         url: String,
         private val status: Int,

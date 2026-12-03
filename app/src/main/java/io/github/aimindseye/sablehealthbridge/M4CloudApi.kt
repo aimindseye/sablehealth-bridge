@@ -199,7 +199,10 @@ private fun m4Civil(day: LocalDate): JSONObject =
                 .put("day", day.dayOfMonth),
         ).put("time", JSONObject())
 
-private fun m4Date(json: JSONObject): LocalDate = LocalDate.of(json.getInt("year"), json.getInt("month"), json.getInt("day"))
+private fun m4Date(json: JSONObject): LocalDate {
+    val year = json.getInt("year")
+    return LocalDate.of(year, json.getInt("month"), json.getInt("day"))
+}
 
 private fun m4CheckCivil(
     value: JSONObject,
