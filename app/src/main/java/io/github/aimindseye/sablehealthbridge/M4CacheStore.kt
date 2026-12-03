@@ -42,7 +42,7 @@ internal class M4CacheStore(
                 .put("generation", consent.generation)
                 .put("rows", rows)
                 .put("policy", 1)
-        check(prefs.edit().putString("cache", value.toString()).commit())
+        prefs.m4Commit { putString("cache", value.toString()) }
     }
 
     fun cached(): List<M4Cached> =

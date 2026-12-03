@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <permission android:name="io.github.aimindseye.sablehealthbridge.permission.READ_CLOUD_SUMMARY"
         android:protectionLevel="signature" />
+    <permission android:name="io.github.aimindseye.sablehealthbridge.permission.WRITE_CLOUD_SUMMARY"
+        android:protectionLevel="signature" />
     <uses-permission android:name="android.permission.health.READ_OXYGEN_SATURATION" />
     <uses-permission android:name="android.permission.health.WRITE_OXYGEN_SATURATION" />
     <uses-permission android:name="android.permission.health.READ_ACTIVE_CALORIES_BURNED" />
@@ -25,7 +27,8 @@
         <provider android:name=".M4SummaryProvider"
             android:authorities="io.github.aimindseye.sablehealthbridge.cloudsummary"
             android:exported="true" android:grantUriPermissions="false"
-            android:permission="io.github.aimindseye.sablehealthbridge.permission.READ_CLOUD_SUMMARY" />
+            android:readPermission="io.github.aimindseye.sablehealthbridge.permission.READ_CLOUD_SUMMARY"
+            android:writePermission="io.github.aimindseye.sablehealthbridge.permission.WRITE_CLOUD_SUMMARY" />
         <activity android:name=".BackupActivity" android:exported="false" />
         <activity android:name=".RingProbeActivity" android:exported="false" />
         <activity android:name=".RingHistoryActivity" android:exported="false" />

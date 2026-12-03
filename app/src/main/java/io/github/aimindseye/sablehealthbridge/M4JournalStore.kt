@@ -30,12 +30,13 @@ internal class M4JournalStore(
         check(isCurrent(consent))
         check(entries.map { it.key }.distinct().size == entries.size)
         check(journal.all.size + entries.count { !journal.contains(it.key) } <= JOURNAL_LIMIT)
-        val editor = journal.edit()
-        for (entry in entries) {
-            require(entry.key.matches(Regex("m4-v1-[a-f0-9]{64}")) && entry.fingerprint.matches(Regex("[a-f0-9]{64}")))
-            check(m4JournalTransition(journal(entry.key), entry))
-            editor.putString(entry.key, "${entry.fingerprint}:${entry.state.name}")
+        journal.m4Commit {
+            for (entry in entries) {
+                require(entry.key.matches(Regex("m4-v1-[a-f0-9]{64}")))
+                require(entry.fingerprint.matches(Regex("[a-f0-9]{64}")))
+                check(m4JournalTransition(journal(entry.key), entry))
+                putString(entry.key, "${entry.fingerprint}:${entry.state.name}")
+            }
         }
-        check(editor.commit())
     }
 }

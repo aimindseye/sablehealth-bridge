@@ -118,8 +118,9 @@ private class M4ChunkImporter(
     ): Boolean {
         val key = point.key(binding)
         val matching = after.filter { point.overlaps(it.observation) || it.ownKey == key }.singleOrNull()
-        val sameRecord = matching?.ownKey == key && matching.observation == point
-        return sameRecord && matching?.exact == true
+        if (matching == null) return false
+        val sameRecord = matching.ownKey == key && matching.observation == point
+        return sameRecord && matching.exact
     }
 }
 

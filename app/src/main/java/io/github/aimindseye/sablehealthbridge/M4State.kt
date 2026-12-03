@@ -48,7 +48,7 @@ internal class M4State(
     fun salt(): String =
         synchronized(m4StateLock) {
             prefs.getString("salt", null) ?: UUID.randomUUID().toString().also {
-                check(prefs.edit().putString("salt", it).commit())
+                prefs.m4Commit { putString("salt", it) }
             }
         }
 
@@ -57,7 +57,7 @@ internal class M4State(
             require(binding.matches(Regex("[a-f0-9]{64}")))
             val previous = prefs.getString("binding", null)
             require(previous == null || previous == binding)
-            check(prefs.edit().putString("binding", binding).commit())
+            prefs.m4Commit { putString("binding", binding) }
         }
 
     fun current(): M4Consent? =
@@ -85,30 +85,24 @@ internal class M4State(
         synchronized(m4StateLock) {
             check(current() == null)
             bind(binding)
-            check(
-                prefs
-                    .edit()
-                    .putString("generation", UUID.randomUUID().toString())
-                    .putBoolean("oxygen", oxygen)
-                    .putBoolean("energy", energy)
-                    .putBoolean("initial", false)
-                    .putString("status", M4Status.READY.name)
-                    .commit(),
-            )
+            prefs.m4Commit {
+                putString("generation", UUID.randomUUID().toString())
+                putBoolean("oxygen", oxygen)
+                putBoolean("energy", energy)
+                putBoolean("initial", false)
+                putString("status", M4Status.READY.name)
+            }
             requireNotNull(current())
         }
 
     /** Preserve binding and reservations even on stop; reauthorization cannot silently change accounts. */
     fun stop() =
         synchronized(m4StateLock) {
-            check(
-                prefs
-                    .edit()
-                    .remove("generation")
-                    .putString("status", M4Status.OFF.name)
-                    .remove("cache")
-                    .commit(),
-            )
+            prefs.m4Commit {
+                remove("generation")
+                putString("status", M4Status.OFF.name)
+                remove("cache")
+            }
         }
 
     fun report(): M4Report =
@@ -129,48 +123,46 @@ internal class M4State(
         report: M4Report,
     ) = synchronized(m4StateLock) {
         if (!isCurrent(consent)) return@synchronized
-        val editor =
-            prefs
-                .edit()
-                .putString("status", report.status.name)
-                .putLong("finished", report.finished)
-                .putInt("inserted", report.inserted)
-                .putInt("existing", report.existing)
-                .putInt("held", report.held)
-                .putInt("samsung", report.samsung)
-                .putInt("other", report.other)
-        if (report.finished > 0) {
-            val prior = history().take(HISTORY_LIMIT - 1)
-            val rows = org.json.JSONArray()
-            for (entry in listOf(report) + prior) {
-                rows.put(
-                    org.json
-                        .JSONObject()
-                        .put("status", entry.status.name)
-                        .put("finished", entry.finished)
-                        .put("inserted", entry.inserted)
-                        .put("existing", entry.existing)
-                        .put("held", entry.held)
-                        .put("samsung", entry.samsung)
-                        .put("other", entry.other),
-                )
+        prefs.m4Commit {
+            putString("status", report.status.name)
+            putLong("finished", report.finished)
+            putInt("inserted", report.inserted)
+            putInt("existing", report.existing)
+            putInt("held", report.held)
+            putInt("samsung", report.samsung)
+            putInt("other", report.other)
+            if (report.finished > 0) {
+                val prior = history().take(HISTORY_LIMIT - 1)
+                val rows = org.json.JSONArray()
+                for (entry in listOf(report) + prior) {
+                    rows.put(
+                        org.json
+                            .JSONObject()
+                            .put("status", entry.status.name)
+                            .put("finished", entry.finished)
+                            .put("inserted", entry.inserted)
+                            .put("existing", entry.existing)
+                            .put("held", entry.held)
+                            .put("samsung", entry.samsung)
+                            .put("other", entry.other),
+                    )
+                }
+                putString("history", rows.toString())
             }
-            editor.putString("history", rows.toString())
+            if (report.status == M4Status.COMPLETE) {
+                putBoolean("initial", true).putLong("last_success", report.finished)
+            }
+            val pauseStatuses =
+                setOf(
+                    M4Status.ACCOUNT_CHANGED,
+                    M4Status.AUTH_REQUIRED,
+                    M4Status.PERMISSION_REQUIRED,
+                    M4Status.UNCERTAIN,
+                )
+            if (report.status in pauseStatuses) {
+                remove("generation").remove("cache")
+            }
         }
-        if (report.status == M4Status.COMPLETE) {
-            editor.putBoolean("initial", true).putLong("last_success", report.finished)
-        }
-        val pauseStatuses =
-            setOf(
-                M4Status.ACCOUNT_CHANGED,
-                M4Status.AUTH_REQUIRED,
-                M4Status.PERMISSION_REQUIRED,
-                M4Status.UNCERTAIN,
-            )
-        if (report.status in pauseStatuses) {
-            editor.remove("generation").remove("cache")
-        }
-        check(editor.commit())
     }
 
     fun history(): List<M4Report> =

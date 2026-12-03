@@ -70,7 +70,7 @@ class M4PersistenceTest {
         val point = M4Observation(M4Metric.OXYGEN, time, time, ZoneOffset.UTC, ZoneOffset.UTC, 96.0)
         val entry = point.entry(binding, M4Journal.RESERVED)
         check(runCatching { state.journalStore.record(consent, listOf(entry, entry)) }.isFailure)
-        check(runCatching { state.journalStore.record(consent, listOf(entry.copy(key = "invalid"))) }.isFailure)
+        check(runCatching { state.journalStore.record(consent, listOf(entry.copy(key = entry.key.drop(1)))) }.isFailure)
         check(state.journalStore.journal(entry.key) == null)
         state.journalStore.record(consent, listOf(entry))
         val changed = entry.copy(fingerprint = "b".repeat(64), state = M4Journal.CONFIRMED)

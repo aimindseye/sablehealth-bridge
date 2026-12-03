@@ -11,7 +11,7 @@ import io.github.aimindseye.sablehealthbridge.core.m4Pages
 import io.github.aimindseye.sablehealthbridge.core.m4Unique
 import org.json.JSONObject
 import java.net.HttpURLConnection
-import java.net.URL
+import java.net.URI
 import java.net.URLEncoder
 import java.time.Instant
 import java.time.LocalDate
@@ -34,7 +34,7 @@ internal data class M4Batch(
 /** Fixed read-only RPC allowlist. Callers never supply an arbitrary URL. */
 internal class M4CloudApi(
     private val access: String,
-    private val open: (String) -> HttpURLConnection = { URL(it).openConnection() as HttpURLConnection },
+    private val open: (String) -> HttpURLConnection = { URI.create(it).toURL().openConnection() as HttpURLConnection },
 ) {
     fun batch(
         metric: M4Metric,

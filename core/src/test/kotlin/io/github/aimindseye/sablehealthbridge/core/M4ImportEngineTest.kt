@@ -152,7 +152,7 @@ class M4ImportEngineTest {
         check(m4JournalTransition(null, confirmed))
         check(!m4JournalTransition(confirmed, confirmed.copy(state = M4Journal.RESERVED)))
         check(!m4JournalTransition(confirmed, confirmed.copy(fingerprint = "changed")))
-        check(!m4JournalTransition(confirmed, confirmed.copy(key = "changed")))
+        check(!m4JournalTransition(confirmed, confirmed.copy(key = confirmed.key.reversed())))
         check(!m4JournalTransition(null, confirmed.copy(state = M4Journal.ABSENT)))
         check(m4JournalTransition(confirmed, confirmed))
     }

@@ -7,6 +7,7 @@ import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
 import android.os.Binder
+import androidx.core.net.toUri
 import io.github.aimindseye.sablehealthbridge.core.M4Freshness
 import java.time.Instant
 
@@ -36,7 +37,7 @@ class M4SummaryProvider : ContentProvider() {
         val ctx = requireNotNull(context)
         val uid = Binder.getCallingUid()
         val pm = ctx.packageManager
-        require(uri == Uri.parse("content://$M4_SUMMARY_AUTHORITY/v1/steps")) { "Unsupported summary path" }
+        require(uri == "content://$M4_SUMMARY_AUTHORITY/v1/steps".toUri()) { "Unsupported summary path" }
         val expectedPackage =
             callingPackage == HEALTH_PACKAGE &&
                 pm.getPackagesForUid(uid).orEmpty().contains(HEALTH_PACKAGE)

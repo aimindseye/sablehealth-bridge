@@ -25,6 +25,15 @@ class M4ProviderBoundaryTest {
     }
 
     @Test
+    fun writeOperationsRemainUnsupported() {
+        val provider = M4SummaryProvider()
+        val uri = Uri.parse("content://$M4_SUMMARY_AUTHORITY/v1/steps")
+        check(runCatching { provider.insert(uri, null) }.exceptionOrNull() is UnsupportedOperationException)
+        check(runCatching { provider.update(uri, null, null, null) }.exceptionOrNull() is UnsupportedOperationException)
+        check(runCatching { provider.delete(uri, null, null) }.exceptionOrNull() is UnsupportedOperationException)
+    }
+
+    @Test
     fun fixedQueryContractRejectsSelectionAndUnexpectedProjection() {
         val context = RuntimeEnvironment.getApplication()
         val state = M4State(context)

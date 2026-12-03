@@ -3,7 +3,9 @@ import copy
 from pathlib import Path
 import unittest
 import xml.etree.ElementTree as ET
-from tools.m4_manifest_contract import M4_PERMISSIONS, NS, validate
+from tools.m4_manifest_contract import (
+    M4_PERMISSIONS, NS, SUMMARY_PERMISSION, WRITE_SUMMARY_PERMISSION, validate,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -31,9 +33,12 @@ class M4ManifestTests(unittest.TestCase):
                     validate(root)
 
     def test_signature_downgrade(self):
-        self.root.find('permission').set(NS + 'protectionLevel', 'normal')
-        with self.assertRaises(ValueError):
-            validate(self.root)
+        for name in (SUMMARY_PERMISSION, WRITE_SUMMARY_PERMISSION):
+            root = copy.deepcopy(self.root)
+            node = next(item for item in root.findall('permission') if item.get(NS + 'name') == name)
+            node.set(NS + 'protectionLevel', 'normal')
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                validate(root)
 
     def test_extra_custom_permission(self):
         ET.SubElement(self.root, 'permission', {NS + 'name': 'unexpected'})
@@ -66,6 +71,22 @@ class M4ManifestTests(unittest.TestCase):
             root = copy.deepcopy(self.root)
             root.find('application/provider').set(NS + attr, value)
             with self.subTest(attr=attr), self.assertRaises(ValueError):
+                validate(root)
+
+    def test_provider_permissions_must_be_separate_and_unrequested(self):
+        for attr in ('readPermission', 'writePermission'):
+            root = copy.deepcopy(self.root)
+            del root.find('application/provider').attrib[NS + attr]
+            with self.subTest(attr=attr), self.assertRaises(ValueError):
+                validate(root)
+        root = copy.deepcopy(self.root)
+        root.find('application/provider').set(NS + 'writePermission', SUMMARY_PERMISSION)
+        with self.assertRaises(ValueError):
+            validate(root)
+        for name in (SUMMARY_PERMISSION, WRITE_SUMMARY_PERMISSION):
+            root = copy.deepcopy(self.root)
+            ET.SubElement(root, 'uses-permission', {NS + 'name': name})
+            with self.subTest(name=name), self.assertRaises(ValueError):
                 validate(root)
 
     def test_provider_path_permission_and_additional_provider(self):
