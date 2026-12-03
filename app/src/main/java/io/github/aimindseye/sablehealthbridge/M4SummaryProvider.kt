@@ -1,0 +1,56 @@
+package io.github.aimindseye.sablehealthbridge
+
+import android.content.ContentProvider
+import android.content.ContentValues
+import android.content.pm.PackageManager
+import android.database.Cursor
+import android.database.MatrixCursor
+import android.net.Uri
+import android.os.Binder
+import io.github.aimindseye.sablehealthbridge.core.M4Freshness
+import java.time.Instant
+
+internal const val M4_SUMMARY_AUTHORITY = "io.github.aimindseye.sablehealthbridge.cloudsummary"
+internal const val M4_SUMMARY_PERMISSION = "io.github.aimindseye.sablehealthbridge.permission.READ_CLOUD_SUMMARY"
+private const val HEALTH_PACKAGE = "io.github.aimindseye.sablehealth"
+private val summaryColumns = arrayOf("schema_version", "metric", "civil_date", "requested_zone", "source_policy", "unit",
+    "retrieved_at", "value", "freshness", "sync_status", "last_success_at")
+
+/** Fixed, read-only, signature-protected local IPC. No raw samples, identifiers, account or token material. */
+class M4SummaryProvider : ContentProvider() {
+    override fun onCreate(): Boolean = true
+
+    private fun authorize(uri: Uri) {
+        val ctx = requireNotNull(context)
+        val uid = Binder.getCallingUid()
+        val pm = ctx.packageManager
+        if (uri != Uri.parse("content://$M4_SUMMARY_AUTHORITY/v1/steps")) throw IllegalArgumentException("Unsupported summary path")
+        if (callingPackage != HEALTH_PACKAGE || !pm.getPackagesForUid(uid).orEmpty().contains(HEALTH_PACKAGE) ||
+            pm.checkSignatures(uid, ctx.applicationInfo.uid) != PackageManager.SIGNATURE_MATCH ||
+            ctx.checkCallingPermission(M4_SUMMARY_PERMISSION) != PackageManager.PERMISSION_GRANTED
+        ) throw SecurityException("Summary caller not authorized")
+    }
+
+    override fun query(uri: Uri, projection: Array<out String>?, selection: String?, selectionArgs: Array<out String>?, sortOrder: String?): Cursor {
+        authorize(uri)
+        require(selection == null && selectionArgs == null && sortOrder == null)
+        require(projection == null || projection.toList() == summaryColumns.toList())
+        val state = M4State(requireNotNull(context))
+        val cursor = MatrixCursor(summaryColumns)
+        for (cached in state.cached()) {
+            val summary = cached.summary
+            val freshness = if (cached.status == M4Status.COMPLETE) summary.freshness(Instant.now()) else M4Freshness.STALE
+            cursor.addRow(arrayOf(1, "steps", summary.day.toString(), summary.zone, "GOOGLE_DEFAULT_RECONCILED", "count",
+                summary.retrieved.toString(), summary.steps, freshness.name, cached.status.name, state.lastSuccess()))
+        }
+        return cursor
+    }
+
+    override fun getType(uri: Uri): String { authorize(uri); return "vnd.android.cursor.dir/vnd.sable.cloud-summary.v1" }
+
+    override fun insert(uri: Uri, values: ContentValues?): Uri = throw UnsupportedOperationException("Read only")
+    override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<out String>?): Int =
+        throw UnsupportedOperationException("Read only")
+    override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int =
+        throw UnsupportedOperationException("Read only")
+}

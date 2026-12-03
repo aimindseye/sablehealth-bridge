@@ -1,4 +1,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <permission android:name="io.github.aimindseye.sablehealthbridge.permission.READ_CLOUD_SUMMARY"
+        android:protectionLevel="signature" />
+    <uses-permission android:name="android.permission.health.READ_OXYGEN_SATURATION" />
+    <uses-permission android:name="android.permission.health.WRITE_OXYGEN_SATURATION" />
+    <uses-permission android:name="android.permission.health.READ_ACTIVE_CALORIES_BURNED" />
+    <uses-permission android:name="android.permission.health.WRITE_ACTIVE_CALORIES_BURNED" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />
@@ -15,6 +21,11 @@
         android:usesCleartextTraffic="false" android:theme="@style/BridgeTheme"
         android:fullBackupContent="false" android:dataExtractionRules="@xml/bridge_data_extraction_rules"
         android:icon="@drawable/ic_bridge_launcher">
+        <activity android:name=".M4CloudActivity" android:exported="false" />
+        <provider android:name=".M4SummaryProvider"
+            android:authorities="io.github.aimindseye.sablehealthbridge.cloudsummary"
+            android:exported="true" android:grantUriPermissions="false"
+            android:permission="io.github.aimindseye.sablehealthbridge.permission.READ_CLOUD_SUMMARY" />
         <activity android:name=".BackupActivity" android:exported="false" />
         <activity android:name=".RingProbeActivity" android:exported="false" />
         <activity android:name=".RingHistoryActivity" android:exported="false" />
