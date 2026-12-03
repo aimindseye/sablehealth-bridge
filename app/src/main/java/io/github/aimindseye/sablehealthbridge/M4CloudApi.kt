@@ -73,7 +73,14 @@ internal class M4CloudApi(
                 .atZone(zone)
                 .toLocalDate()
                 .plusDays(1)
-        val steps = samsungCount("steps", "steps.interval.civil_start_time", "${from}T00:00:00", "${until}T00:00:00", "steps")
+        val steps =
+            samsungCount(
+                "steps",
+                "steps.interval.civil_start_time",
+                "${from}T00:00:00",
+                "${until}T00:00:00",
+                "steps",
+            )
         val oxygen =
             samsungCount(
                 "daily-oxygen-saturation",
@@ -95,9 +102,13 @@ internal class M4CloudApi(
         require(type in setOf("steps", "daily-oxygen-saturation"))
         val points =
             m4Pages { token ->
-                val params = linkedMapOf("filter" to "$field >= \"$from\" AND $field < \"$until\"", "pageSize" to M4_PAGE_SIZE.toString())
+                val filter = "$field >= \"$from\" AND $field < \"$until\""
+                val params = linkedMapOf("filter" to filter, "pageSize" to M4_PAGE_SIZE.toString())
                 if (token != null) params["pageToken"] = token
-                val query = params.entries.joinToString("&") { (key, value) -> "$key=${URLEncoder.encode(value, "UTF-8")}" }
+                val query =
+                    params.entries.joinToString("&") { (key, value) ->
+                        "$key=${URLEncoder.encode(value, "UTF-8")}"
+                    }
                 m4Envelope(request("$M4_ROOT$type/dataPoints?$query"), "dataPoints")
             }
         return points.count { point ->
@@ -149,7 +160,8 @@ internal fun m4ListUrl(
         }
     val start = if (metric == M4Metric.ENERGY) m4CivilFilterTime(window.start, zone) else window.start.toString()
     val end = if (metric == M4Metric.ENERGY) m4CivilFilterTime(window.end, zone) else window.end.toString()
-    val params = linkedMapOf("filter" to "$field >= \"$start\" AND $field < \"$end\"", "pageSize" to M4_PAGE_SIZE.toString())
+    val filter = "$field >= \"$start\" AND $field < \"$end\""
+    val params = linkedMapOf("filter" to filter, "pageSize" to M4_PAGE_SIZE.toString())
     if (token != null) params["pageToken"] = token
     return "$M4_ROOT${metric.wire}/dataPoints?" +
         params.entries.joinToString("&") { (key, value) ->
@@ -167,7 +179,12 @@ internal fun m4Envelope(
     val records = if (json.has(key)) json.getJSONArray(key) else null
     require(records == null || records.length() <= M4_PAGE_SIZE) { "M4 page too large" }
     val points = if (records == null) emptyList() else List(records.length()) { records.getJSONObject(it) }
-    val token = if (json.has("nextPageToken")) json.get("nextPageToken") as? String ?: error("M4 invalid token") else null
+    val token =
+        if (json.has("nextPageToken")) {
+            json.get("nextPageToken") as? String ?: error("M4 invalid token")
+        } else {
+            null
+        }
     require(points.isNotEmpty() || token.isNullOrEmpty()) { "M4 empty page with continuation" }
     return M4Page(points, token?.takeIf { it.isNotEmpty() })
 }
@@ -232,7 +249,9 @@ internal fun m4Decode(
         val source = point.optJSONObject("dataSource")
         val platform = source?.optString("platform")
         val writer = source?.optJSONObject("application")?.optString("packageName")
-        if (!m4FitbitSource(platform, source?.optJSONObject("device")?.optString("displayName"), source?.optString("recordingMethod"))) {
+        val displayName = source?.optJSONObject("device")?.optString("displayName")
+        val method = source?.optString("recordingMethod")
+        if (!m4FitbitSource(platform, displayName, method)) {
             if (platform == "HEALTH_CONNECT" && writer == "com.sec.android.app.shealth") samsung++ else other++
         } else {
             val parsed = runCatching { m4Observation(metric, point) }.getOrNull()

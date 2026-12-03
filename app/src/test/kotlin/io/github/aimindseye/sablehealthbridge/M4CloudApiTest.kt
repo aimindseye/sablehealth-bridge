@@ -24,7 +24,8 @@ class M4CloudApiTest {
     @Test fun envelope() {
         check(m4Envelope(JSONObject("{}"), "dataPoints").points.isEmpty())
         check(m4Envelope(JSONObject("""{"dataPoints":[{}],"nextPageToken":"next"}"""), "dataPoints").next == "next")
-        check(runCatching { m4Envelope(JSONObject("""{"dataPoints":[],"nextPageToken":"next"}"""), "dataPoints") }.isFailure)
+        val emptyContinuation = JSONObject("""{"dataPoints":[],"nextPageToken":"next"}""")
+        check(runCatching { m4Envelope(emptyContinuation, "dataPoints") }.isFailure)
         check(runCatching { m4Envelope(JSONObject("""{"dataPoints":null}"""), "dataPoints") }.isFailure)
         check(runCatching { m4Envelope(JSONObject("""{"unknown":[]}"""), "dataPoints") }.isFailure)
         check(runCatching { m4Envelope(JSONObject("""{"error":{}}"""), "dataPoints") }.isFailure)
@@ -36,7 +37,10 @@ class M4CloudApiTest {
         check(m4Decode(M4Metric.OXYGEN, window, listOf(valid)).records.single().value == 96.1)
         val other = oxygen().apply { getJSONObject("dataSource").put("platform", "HEALTH_CONNECT") }
         check(m4Decode(M4Metric.OXYGEN, window, listOf(other)).other == 1)
-        val wrong = oxygen().apply { getJSONObject("oxygenSaturation").getJSONObject("sampleTime").put("utcOffset", "0s") }
+        val wrong =
+            oxygen().apply {
+                getJSONObject("oxygenSaturation").getJSONObject("sampleTime").put("utcOffset", "0s")
+            }
         check(m4Decode(M4Metric.OXYGEN, window, listOf(wrong)).held == 1)
         check(m4Decode(M4Metric.OXYGEN, window, listOf(valid, valid)).records.size == 1)
         val conflict = oxygen().apply { getJSONObject("oxygenSaturation").put("percentage", 91.0) }
@@ -52,7 +56,8 @@ class M4CloudApiTest {
             )
         check(m4Observation(M4Metric.ENERGY, energy).value == 1.25)
         check(m4ListUrl(M4Metric.ENERGY, window, "a+b", java.time.ZoneOffset.UTC).contains("pageToken=a%2Bb"))
-        check(m4ListUrl(M4Metric.OXYGEN, window, null, java.time.ZoneOffset.UTC).contains("oxygen_saturation.sample_time.physical_time"))
+        val oxygenUrl = m4ListUrl(M4Metric.OXYGEN, window, null, java.time.ZoneOffset.UTC)
+        check(oxygenUrl.contains("oxygen_saturation.sample_time.physical_time"))
         val day = LocalDate.parse("2026-01-01")
         val point =
             JSONObject(

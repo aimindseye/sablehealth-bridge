@@ -1,12 +1,8 @@
 package io.github.aimindseye.sablehealthbridge
 
-import android.content.Context
-import android.os.SystemClock
 import io.github.aimindseye.sablehealthbridge.core.M4Metric
 import io.github.aimindseye.sablehealthbridge.core.m4Import
 import io.github.aimindseye.sablehealthbridge.core.m4Window
-import java.time.Instant
-import java.time.ZoneId
 
 private const val INITIAL_DAYS = 14L
 private const val RECENT_DAYS = 7L
@@ -14,32 +10,30 @@ private const val LAST_SUMMARY_DAY = 6L
 private const val ACCOUNT_CHECK_MS = 120000L
 
 internal class M4RunSession(
-    private val context: Context,
     private val state: M4State,
     private val consent: M4Consent,
-    private val token: String,
+    private val ports: M4RunPorts,
 ) {
     private var checkedAt = -1L
 
     private suspend fun checkAccount() {
         if (!state.isCurrent(consent)) throw M4Pause(M4Status.OFF)
-        val elapsed = SystemClock.elapsedRealtime()
+        val elapsed = ports.elapsed()
         if (checkedAt < 0 || elapsed - checkedAt >= ACCOUNT_CHECK_MS) {
-            if (readAccountBinding(token, consent.salt) != consent.binding) throw M4Pause(M4Status.ACCOUNT_CHANGED)
+            if (ports.account(consent.salt) != consent.binding) throw M4Pause(M4Status.ACCOUNT_CHANGED)
             checkedAt = elapsed
         }
     }
 
     suspend fun execute(progress: (M4Report) -> Unit): M4Report {
         checkAccount()
-        val now = Instant.now()
-        val zone = ZoneId.systemDefault()
+        val now = ports.now()
+        val zone = ports.zone()
         val window = m4Window(now, zone, if (consent.initial) INITIAL_DAYS else RECENT_DAYS)
-        val api = M4CloudApi(token)
-        val oxygen = api.batch(M4Metric.OXYGEN, window, zone)
-        val energy = api.batch(M4Metric.ENERGY, window, zone)
+        val oxygen = ports.batch(M4Metric.OXYGEN, window, zone)
+        val energy = ports.batch(M4Metric.ENERGY, window, zone)
         val today = now.atZone(zone).toLocalDate()
-        val summaries = (0L..LAST_SUMMARY_DAY).map { api.steps(today.minusDays(it), zone, Instant.now()) }
+        val summaries = (0L..LAST_SUMMARY_DAY).map { ports.steps(today.minusDays(it), zone, ports.now()) }
         checkAccount()
         var report =
             M4Report(
@@ -70,7 +64,7 @@ internal class M4RunSession(
         if (!enabled || batch.records.isEmpty()) return report.copy(held = report.held + batch.records.size)
         val energy = metric == M4Metric.ENERGY
         if (energy && !m4EnergyRoundTrip(batch.records, consent.binding)) throw M4Pause(M4Status.INCOMPLETE)
-        val store = M4HealthStore(context, state, consent, metric, ::checkAccount)
+        val store = ports.store(metric, ::checkAccount)
         val imported = m4Import(batch.records, consent.binding, store, energyQualified = energy)
         val updated =
             report.copy(

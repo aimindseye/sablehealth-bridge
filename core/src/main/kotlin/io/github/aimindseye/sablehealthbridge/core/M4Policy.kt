@@ -84,7 +84,9 @@ data class M4Observation(
             M4Metric.OXYGEN -> require(start == end && startOffset == endOffset && value in 0.0..MAX_OXYGEN)
             M4Metric.ENERGY ->
                 require(
-                    start < end && Duration.between(start, end) <= Duration.ofHours(MAX_HOURS) && value in 0.0..MAX_ENERGY,
+                    start < end &&
+                        Duration.between(start, end) <= Duration.ofHours(MAX_HOURS) &&
+                        value in 0.0..MAX_ENERGY,
                 )
         }
     }
@@ -123,7 +125,8 @@ fun M4Observation.overlaps(other: M4Observation): Boolean =
 
 /** Collapse exact repeats and reject whole conflicting groups (no invented samples). */
 fun m4Unique(points: List<M4Observation>): List<M4Observation> {
-    val sorted = points.distinct().sortedWith(compareBy<M4Observation> { it.metric }.thenBy { it.start }.thenBy { it.end })
+    val order = compareBy<M4Observation> { it.metric }.thenBy { it.start }.thenBy { it.end }
+    val sorted = points.distinct().sortedWith(order)
     val result = mutableListOf<M4Observation>()
     var i = 0
     while (i < sorted.size) {

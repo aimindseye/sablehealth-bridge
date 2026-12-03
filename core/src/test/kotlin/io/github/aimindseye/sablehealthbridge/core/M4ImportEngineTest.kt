@@ -11,7 +11,8 @@ class M4ImportEngineTest {
     private val binding = "fixture-binding"
     private val start = Instant.parse("2026-01-02T01:00:00Z")
     private val oxygen = M4Observation(M4Metric.OXYGEN, start, start, ZoneOffset.UTC, ZoneOffset.UTC, 96.0)
-    private val energy = M4Observation(M4Metric.ENERGY, start, start.plusSeconds(60), ZoneOffset.UTC, ZoneOffset.UTC, 1.5)
+    private val energy =
+        M4Observation(M4Metric.ENERGY, start, start.plusSeconds(60), ZoneOffset.UTC, ZoneOffset.UTC, 1.5)
 
     private class Ports(
         private val binding: String,

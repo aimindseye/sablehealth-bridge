@@ -67,7 +67,10 @@ private suspend fun m4Silent(context: Context): String? =
             .authorize(m4Request())
             .addOnSuccessListener { grant ->
                 val token = grant.accessToken
-                val result = token.takeIf { !grant.hasResolution() && m4ScopeAccepted(grant.grantedScopes.orEmpty(), it) }
+                val result =
+                    token.takeIf {
+                        !grant.hasResolution() && m4ScopeAccepted(grant.grantedScopes.orEmpty(), it)
+                    }
                 if (continuation.isActive) continuation.resume(result)
             }.addOnFailureListener {
                 if (continuation.isActive) continuation.resume(null)
@@ -90,32 +93,44 @@ class M4Worker(
                 val state = M4State(applicationContext)
                 val consent = state.current() ?: return@withLock Result.success()
                 if (inputData.getString(M4_GENERATION) != consent.generation) return@withLock Result.success()
-                var report = M4Report(M4Status.RUNNING, 0, 0, 0, 0, 0, 0)
-                state.report(consent, report)
-                try {
-                    val token = m4Silent(applicationContext) ?: throw M4Pause(M4Status.AUTH_REQUIRED)
-                    val session = M4RunSession(applicationContext, state, consent, token)
-                    report = session.execute { updated -> report = updated }
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (pause: M4Pause) {
-                    report = report.copy(status = pause.status)
-                } catch (_: SecurityException) {
-                    report = report.copy(status = M4Status.PERMISSION_REQUIRED)
-                } catch (failure: Hold) {
-                    val status =
-                        if (failure.label.contains("API HTTP 401") || failure.label.contains("API HTTP 403")) {
-                            M4Status.AUTH_REQUIRED
-                        } else {
-                            M4Status.INCOMPLETE
-                        }
-                    report = report.copy(status = status)
-                } catch (_: Exception) {
-                    report = report.copy(status = M4Status.INCOMPLETE)
+                m4RunWorker(state, consent, { m4Silent(applicationContext) }) { token, progress ->
+                    val ports = AndroidM4RunPorts(applicationContext, state, consent, token)
+                    M4RunSession(state, consent, ports).execute(progress)
                 }
-                state.report(consent, report.copy(finished = Instant.now().toEpochMilli()))
-                // No automatic retry of a partially submitted write. Durable reservations hold on the next scheduled run.
+                // No retry of a partially submitted write. Reservations hold on the next scheduled run.
                 Result.success()
             }
         }
 }
+
+internal suspend fun m4RunWorker(
+    state: M4State,
+    consent: M4Consent,
+    authorize: suspend () -> String?,
+    execute: suspend (String, (M4Report) -> Unit) -> M4Report,
+) {
+    var report = M4Report(M4Status.RUNNING, 0, 0, 0, 0, 0, 0)
+    state.report(consent, report)
+    try {
+        val token = authorize() ?: throw M4Pause(M4Status.AUTH_REQUIRED)
+        report = execute(token) { updated -> report = updated }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (pause: M4Pause) {
+        report = report.copy(status = pause.status)
+    } catch (_: SecurityException) {
+        report = report.copy(status = M4Status.PERMISSION_REQUIRED)
+    } catch (failure: Hold) {
+        report = report.copy(status = m4FailureStatus(failure.label))
+    } catch (_: Exception) {
+        report = report.copy(status = M4Status.INCOMPLETE)
+    }
+    state.report(consent, report.copy(finished = Instant.now().toEpochMilli()))
+}
+
+internal fun m4FailureStatus(label: String): M4Status =
+    if (label.contains("API HTTP 401") || label.contains("API HTTP 403")) {
+        M4Status.AUTH_REQUIRED
+    } else {
+        M4Status.INCOMPLETE
+    }

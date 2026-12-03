@@ -12,7 +12,17 @@ internal data class M4Consent(
     val initial: Boolean,
 )
 
-internal enum class M4Status { OFF, READY, RUNNING, COMPLETE, AUTH_REQUIRED, PERMISSION_REQUIRED, ACCOUNT_CHANGED, INCOMPLETE, UNCERTAIN }
+internal enum class M4Status {
+    OFF,
+    READY,
+    RUNNING,
+    COMPLETE,
+    AUTH_REQUIRED,
+    PERMISSION_REQUIRED,
+    ACCOUNT_CHANGED,
+    INCOMPLETE,
+    UNCERTAIN,
+}
 
 internal data class M4Report(
     val status: M4Status,
@@ -150,7 +160,14 @@ internal class M4State(
         if (report.status == M4Status.COMPLETE) {
             editor.putBoolean("initial", true).putLong("last_success", report.finished)
         }
-        if (report.status in setOf(M4Status.ACCOUNT_CHANGED, M4Status.AUTH_REQUIRED, M4Status.PERMISSION_REQUIRED, M4Status.UNCERTAIN)) {
+        val pauseStatuses =
+            setOf(
+                M4Status.ACCOUNT_CHANGED,
+                M4Status.AUTH_REQUIRED,
+                M4Status.PERMISSION_REQUIRED,
+                M4Status.UNCERTAIN,
+            )
+        if (report.status in pauseStatuses) {
             editor.remove("generation").remove("cache")
         }
         check(editor.commit())

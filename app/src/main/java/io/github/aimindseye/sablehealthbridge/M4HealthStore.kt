@@ -1,7 +1,6 @@
 package io.github.aimindseye.sablehealthbridge
 
 import android.content.Context
-import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
 import androidx.health.connect.client.records.OxygenSaturationRecord
@@ -46,17 +45,17 @@ internal class M4HealthStore(
     private val state: M4State,
     private val consent: M4Consent,
     private val metric: M4Metric,
-    private val checkAccount: suspend () -> Unit,
+    private val ports: M4HealthAccess,
 ) : M4ImportPorts {
-    private val client by lazy { HealthConnectClient.getOrCreate(context) }
-
     override suspend fun guard() {
         currentCoroutineContext().ensureActive()
         check(state.isCurrent(consent))
         check(if (metric == M4Metric.OXYGEN) consent.oxygen else consent.energy)
-        checkAccount()
+        ports.checkAccount()
         val required = if (metric == M4Metric.OXYGEN) m4OxygenPermissions else m4EnergyPermissions
-        if (!client.permissionController.getGrantedPermissions().containsAll(required)) throw SecurityException("M4 permission required")
+        if (!ports.gateway.permissions().containsAll(required)) {
+            throw SecurityException("M4 permission required")
+        }
         check(state.isCurrent(consent))
     }
 
@@ -73,8 +72,8 @@ internal class M4HealthStore(
         hi: Instant,
     ): List<M4Local> =
         readAll { token ->
-            val response =
-                client.readRecords(
+            val (records, next) =
+                ports.gateway.oxygen(
                     ReadRecordsRequest(
                         OxygenSaturationRecord::class,
                         TimeRangeFilter.between(lo, hi),
@@ -82,14 +81,14 @@ internal class M4HealthStore(
                         pageToken = token,
                     ),
                 )
-            response.records.map { r ->
+            records.map { r ->
                 val offset = r.zoneOffset ?: ZoneOffset.UTC
                 M4Local(
                     M4Observation(metric, r.time, r.time, offset, offset, r.percentage.value),
                     ownKey(r.metadata),
                     r.zoneOffset != null,
                 )
-            } to response.pageToken
+            } to next
         }
 
     private suspend fun energy(
@@ -97,8 +96,8 @@ internal class M4HealthStore(
         hi: Instant,
     ): List<M4Local> =
         readAll { token ->
-            val response =
-                client.readRecords(
+            val (records, next) =
+                ports.gateway.energy(
                     ReadRecordsRequest(
                         ActiveCaloriesBurnedRecord::class,
                         TimeRangeFilter.between(lo, hi),
@@ -106,7 +105,7 @@ internal class M4HealthStore(
                         pageToken = token,
                     ),
                 )
-            response.records.map { r ->
+            records.map { r ->
                 M4Local(
                     M4Observation(
                         metric,
@@ -119,7 +118,7 @@ internal class M4HealthStore(
                     ownKey(r.metadata),
                     r.startZoneOffset != null && r.endZoneOffset != null,
                 )
-            } to response.pageToken
+            } to next
         }
 
     private suspend fun readAll(fetch: suspend (String?) -> Pair<List<M4Local>, String?>): List<M4Local> {
@@ -140,7 +139,11 @@ internal class M4HealthStore(
     }
 
     private fun ownKey(metadata: Metadata): String? =
-        if (metadata.dataOrigin.packageName == context.packageName) metadata.clientRecordId ?: "unknown-own-record" else null
+        if (metadata.dataOrigin.packageName == context.packageName) {
+            metadata.clientRecordId ?: "unknown-own-record"
+        } else {
+            null
+        }
 
     override fun journal(key: String): M4Entry? = state.journalStore.journal(key)
 
@@ -153,7 +156,7 @@ internal class M4HealthStore(
         val records: List<Record> = points.map { m4HealthRecord(it, consent.binding) }
         currentCoroutineContext().ensureActive()
         check(state.isCurrent(consent))
-        client.insertRecords(records)
+        ports.gateway.insert(records)
     }
 }
 

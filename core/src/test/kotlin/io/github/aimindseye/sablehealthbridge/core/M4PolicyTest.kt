@@ -9,8 +9,24 @@ import java.time.ZoneOffset
 class M4PolicyTest {
     private val now = Instant.parse("2026-12-02T18:00:00Z")
     private val zone = ZoneId.of("America/New_York")
-    private val point = M4Observation(M4Metric.OXYGEN, now.minusSeconds(120), now.minusSeconds(120), ZoneOffset.UTC, ZoneOffset.UTC, 96.2)
-    private val energy = M4Observation(M4Metric.ENERGY, now.minusSeconds(120), now.minusSeconds(60), ZoneOffset.UTC, ZoneOffset.UTC, 2.0)
+    private val point =
+        M4Observation(
+            M4Metric.OXYGEN,
+            now.minusSeconds(120),
+            now.minusSeconds(120),
+            ZoneOffset.UTC,
+            ZoneOffset.UTC,
+            96.2,
+        )
+    private val energy =
+        M4Observation(
+            M4Metric.ENERGY,
+            now.minusSeconds(120),
+            now.minusSeconds(60),
+            ZoneOffset.UTC,
+            ZoneOffset.UTC,
+            2.0,
+        )
     private val binding = "synthetic-binding"
 
     @Test fun authorization() {
@@ -63,7 +79,8 @@ class M4PolicyTest {
     }
 
     @Test fun pages() {
-        check(m4Pages { token -> if (token == null) M4Page(listOf(1), "next") else M4Page(listOf(2), null) } == listOf(1, 2))
+        val pages = m4Pages { token -> if (token == null) M4Page(listOf(1), "next") else M4Page(listOf(2), null) }
+        check(pages == listOf(1, 2))
         check(m4Pages<Int> { M4Page(emptyList(), null) }.isEmpty())
         check(runCatching { m4Pages { M4Page(listOf(1), "repeat") } }.isFailure)
         check(runCatching { m4Pages { M4Page(listOf(1), "") } }.isFailure)
