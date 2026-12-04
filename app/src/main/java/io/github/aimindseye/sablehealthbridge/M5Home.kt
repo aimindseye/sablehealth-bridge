@@ -32,32 +32,110 @@ import java.time.Instant
 import java.time.ZoneId
 
 private const val STATUS_REFRESH_MS = 2000L
-private enum class M5Page { STATUS, DEVICES, SETTINGS }
+
+private enum class M5Page {
+    STATUS,
+    DEVICES,
+    SETTINGS,
+}
 
 /** Daily controls only. The original screens remain available as advanced tools. */
 @Composable
 internal fun M5Home(model: BridgePresentation) {
     var page by rememberSaveable { mutableStateOf(M5Page.STATUS) }
     var advanced by rememberSaveable { mutableStateOf(false) }
-    BackHandler(enabled = advanced || page != M5Page.STATUS) {
-        if (advanced) {
-            advanced = false
-        } else {
-            page = M5Page.STATUS
-        }
+    val returnToStatus = {
+        advanced = false
+        page = M5Page.STATUS
     }
+    BackHandler(enabled = advanced || page != M5Page.STATUS, onBack = returnToStatus)
     if (advanced) {
-        Column(Modifier.fillMaxSize()) {
-            M5Action("Return to status") {
-                advanced = false
-                page = M5Page.STATUS
-            }
-            Column(Modifier.weight(1f)) {
-                BridgeHome(model.manual, model.sync, model.actions, model.automatic, model.ui)
+        M5Advanced(model, returnToStatus)
+    } else {
+        M5CompactHome(model, page, { page = it }, { advanced = true })
+    }
+}
+
+@Composable
+private fun M5Advanced(
+    model: BridgePresentation,
+    returnToStatus: () -> Unit,
+) {
+    Column(Modifier.fillMaxSize()) {
+        M5Action("Return to status", action = returnToStatus)
+        Column(Modifier.weight(1f)) {
+            BridgeHome(model.manual, model.sync, model.actions, model.automatic, model.ui)
+        }
+    }
+}
+
+@Composable
+private fun M5CompactHome(
+    model: BridgePresentation,
+    page: M5Page,
+    choose: (M5Page) -> Unit,
+    openAdvanced: () -> Unit,
+) {
+    val context = LocalContext.current
+    val openCloud = { context.startActivity(Intent(context, M4CloudActivity::class.java)) }
+    Column(Modifier.fillMaxSize().safeDrawingPadding().padding(8.dp)) {
+        Text("Sable Health Bridge", style = MaterialTheme.typography.titleLarge)
+        HorizontalDivider()
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            when (page) {
+                M5Page.STATUS -> M5StatusPage(model, openCloud)
+                M5Page.DEVICES -> M5Devices(model, openCloud)
+                M5Page.SETTINGS -> M5Settings(model, openCloud, openAdvanced)
             }
         }
-        return
+        HorizontalDivider()
+        M5Navigation(choose)
     }
+}
+
+@Composable
+private fun M5Devices(
+    model: BridgePresentation,
+    openCloud: () -> Unit,
+) {
+    M5Action("Google Health setup", action = openCloud)
+    M5Action("COLMI R02 devices", action = model.actions.devices)
+    M5Action("Registered ring · Native history", action = model.actions.ringHistory)
+}
+
+@Composable
+private fun M5Settings(
+    model: BridgePresentation,
+    openCloud: () -> Unit,
+    openAdvanced: () -> Unit,
+) {
+    M5Action("Google Health setup", action = openCloud)
+    M5Action("Advanced diagnostics and settings", action = openAdvanced)
+    M5Action("Privacy & about", action = model.actions.about)
+}
+
+@Composable
+private fun M5Navigation(choose: (M5Page) -> Unit) {
+    Row(Modifier.fillMaxWidth()) {
+        M5Page.entries.forEach { item ->
+            TextButton(
+                onClick = { choose(item) },
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("m5-tab-${item.name}"),
+            ) {
+                Text(item.name.lowercase().replaceFirstChar(Char::uppercaseChar))
+            }
+        }
+    }
+}
+
+@Composable
+private fun M5StatusPage(
+    model: BridgePresentation,
+    openCloud: () -> Unit,
+) {
     val context = LocalContext.current
     val cloud = remember(context) { M4State(context) }
     var status by remember(cloud) { mutableStateOf(m5ReadStatus(cloud)) }
@@ -68,65 +146,57 @@ internal fun M5Home(model: BridgePresentation) {
         }
     }
     var requestMessage by remember { mutableStateOf("") }
-    val openCloud = { context.startActivity(Intent(context, M4CloudActivity::class.java)) }
-    Column(Modifier.fillMaxSize().safeDrawingPadding().padding(8.dp)) {
-        Text("Sable Health Bridge", style = MaterialTheme.typography.titleLarge)
-        HorizontalDivider()
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            when (page) {
-                M5Page.STATUS -> {
-                    M5Status(model, status)
-                    M5Action("Google Health setup", action = openCloud)
-                    val cloudReady = status.consent != null && !status.measurements
-                    val sleepReady = model.sync.enabled && !model.sync.busy
-                    M5Action("Sync now", enabled = cloudReady || sleepReady) {
-                        requestMessage =
-                            if (runCatching {
-                                    val current = cloud.current()
-                                    if (current != null && !current.oxygen && !current.energy) {
-                                        m4Schedule(context, current, true)
-                                    }
-                                    if (sleepReady) model.automatic.now()
-                                }.isSuccess
-                            ) {
-                                "Sync requested. Check completed status."
-                            } else {
-                                "Sync request failed or incomplete."
-                            }
+    val cloudReady = status.consent != null && !status.measurements
+    val sleepReady = model.sync.enabled && !model.sync.busy
+    M5Status(model, status)
+    M5Action("Google Health setup", action = openCloud)
+    M5Action("Sync now", enabled = cloudReady || sleepReady) {
+        requestMessage =
+            m5RequestSync(
+                requestCloud = {
+                    val current = cloud.current()
+                    if (current != null && !current.oxygen && !current.energy) {
+                        m4Schedule(context, current, true)
                     }
-                    if (requestMessage.isNotBlank()) Text(requestMessage, style = MaterialTheme.typography.labelSmall)
-                }
-                M5Page.DEVICES -> {
-                    M5Action("Google Health setup", action = openCloud)
-                    M5Action("COLMI R02 devices", action = model.actions.devices)
-                    M5Action("Registered ring · Native history", action = model.actions.ringHistory)
-                }
-                M5Page.SETTINGS -> {
-                    M5Action("Google Health setup", action = openCloud)
-                    M5Action("Advanced diagnostics and settings") { advanced = true }
-                    M5Action("Privacy & about", action = model.actions.about)
-                }
-            }
-        }
-        HorizontalDivider()
-        Row(Modifier.fillMaxWidth()) {
-            M5Page.entries.forEach { item ->
-                TextButton(onClick = { page = item }, modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("m5-tab-${item.name}")) {
-                    Text(item.name.lowercase().replaceFirstChar(Char::uppercaseChar))
-                }
-            }
-        }
+                },
+                requestSleep = { if (sleepReady) model.automatic.now() },
+            )
+    }
+    if (requestMessage.isNotBlank()) {
+        Text(requestMessage, style = MaterialTheme.typography.labelSmall)
     }
 }
 
-private data class M5BridgeStatus(val consent: M4Consent?, val report: M4Report, val lastSuccess: Long) {
+internal fun m5RequestSync(
+    requestCloud: () -> Unit,
+    requestSleep: () -> Unit,
+): String =
+    if (runCatching {
+            requestCloud()
+            requestSleep()
+        }.isSuccess
+    ) {
+        "Sync requested. Check completed status."
+    } else {
+        "Sync request failed or incomplete."
+    }
+
+private data class M5BridgeStatus(
+    val consent: M4Consent?,
+    val report: M4Report,
+    val lastSuccess: Long,
+) {
     val measurements: Boolean get() = consent?.let { it.oxygen || it.energy } == true
 }
 
-private fun m5ReadStatus(cloud: M4State): M5BridgeStatus = M5BridgeStatus(cloud.current(), cloud.report(), cloud.lastSuccess())
+private fun m5ReadStatus(cloud: M4State): M5BridgeStatus =
+    M5BridgeStatus(cloud.current(), cloud.report(), cloud.lastSuccess())
 
 @Composable
-private fun M5Status(model: BridgePresentation, status: M5BridgeStatus) {
+private fun M5Status(
+    model: BridgePresentation,
+    status: M5BridgeStatus,
+) {
     Text("Synchronization", style = MaterialTheme.typography.titleMedium)
     Text(
         when {
@@ -136,7 +206,9 @@ private fun M5Status(model: BridgePresentation, status: M5BridgeStatus) {
         },
     )
     Text("Google cloud: ${status.report.status.name}", style = MaterialTheme.typography.bodySmall)
-    if (status.measurements) Text("Previous measurement consent is paused. Stop new cloud sync, then enable summaries only.")
+    if (status.measurements) {
+        Text("Previous measurement consent is paused. Stop new cloud sync, then enable summaries only.")
+    }
     val last = status.lastSuccess
     val lastLabel =
         if (last > 0L) {
@@ -151,6 +223,14 @@ private fun M5Status(model: BridgePresentation, status: M5BridgeStatus) {
 }
 
 @Composable
-private fun M5Action(label: String, enabled: Boolean = true, action: () -> Unit) {
-    TextButton(onClick = action, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(label) }
+private fun M5Action(
+    label: String,
+    enabled: Boolean = true,
+    action: () -> Unit,
+) {
+    TextButton(
+        onClick = action,
+        enabled = enabled,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+    ) { Text(label) }
 }

@@ -22,7 +22,11 @@ class M5HomeTest {
 
     @Test
     fun normalNavigationKeepsAdvancedToolsOutOfTheMainPath() {
-        val ui = BridgeUiPreferences(compose.activity.getSharedPreferences("m5-ui-test", Context.MODE_PRIVATE), existingInstall = true)
+        val ui =
+            BridgeUiPreferences(
+                compose.activity.getSharedPreferences("m5-ui-test", Context.MODE_PRIVATE),
+                existingInstall = true,
+            )
         val model =
             BridgePresentation(
                 ScreenState(),
@@ -36,8 +40,21 @@ class M5HomeTest {
         compose.onNodeWithTag("m5-tab-DEVICES").performClick()
         compose.onNodeWithText("COLMI R02 devices").assertIsDisplayed()
         compose.onNodeWithTag("m5-tab-SETTINGS").performClick()
-        compose.onNodeWithText("Advanced diagnostics and settings").assertIsDisplayed()
+        compose.onNodeWithText("Advanced diagnostics and settings").performClick()
+        compose.onNodeWithText("Return to status").assertIsDisplayed()
+        compose.onNodeWithText("Return to status").performClick()
+        compose.onNodeWithText("Google cloud sync off").assertIsDisplayed()
         compose.onNodeWithTag("m5-tab-STATUS").performClick()
         compose.onNodeWithText("Google cloud sync off").assertIsDisplayed()
+    }
+
+    @Test
+    fun requestOutcomeDoesNotClaimSynchronizationCompleted() {
+        val calls = mutableListOf<String>()
+        val result = m5RequestSync({ calls.add("cloud") }, { calls.add("sleep") })
+        check(calls == listOf("cloud", "sleep"))
+        check(result == "Sync requested. Check completed status.")
+        check(m5RequestSync({ error("fixture") }, { error("must not run") }) == "Sync request failed or incomplete.")
+        check(m5RequestSync({}, { error("fixture") }) == "Sync request failed or incomplete.")
     }
 }
