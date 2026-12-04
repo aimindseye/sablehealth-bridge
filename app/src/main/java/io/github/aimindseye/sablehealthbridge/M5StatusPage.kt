@@ -73,9 +73,7 @@ private data class M5BridgeStatus(
     val measurements: Boolean get() = consent?.let { it.oxygen || it.energy } == true
 }
 
-private fun m5ReadStatus(cloud: M4State): M5BridgeStatus {
-    return M5BridgeStatus(cloud.current(), cloud.report(), cloud.lastSuccess())
-}
+private fun m5ReadStatus(cloud: M4State) = M5BridgeStatus(cloud.current(), cloud.report(), cloud.lastSuccess())
 
 @Composable
 private fun M5Status(
