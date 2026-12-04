@@ -28,8 +28,10 @@ class M7RecoveryApiTest {
     private fun page(vararg points: JSONObject): JSONObject =
         JSONObject().put("dataPoints", JSONArray().apply { points.forEach { put(it) } })
 
-    private fun oxygen(value: Double = 96.5): JSONObject =
-        point("dailyOxygenSaturation", JSONObject().put("averagePercentage", value))
+    private fun oxygen(value: Double = 96.5): JSONObject = point(
+        "dailyOxygenSaturation",
+        JSONObject().put("averagePercentage", value),
+    )
 
     @Test
     fun fiveReadOnlyReconciledDailyQueriesUseProviderValues() {
