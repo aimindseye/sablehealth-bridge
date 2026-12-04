@@ -3,6 +3,7 @@ package io.github.aimindseye.sablehealthbridge
 import android.content.SharedPreferences
 import io.github.aimindseye.sablehealthbridge.core.M4Summary
 import io.github.aimindseye.sablehealthbridge.core.M6ActivityRow
+import io.github.aimindseye.sablehealthbridge.core.M7RecoveryRow
 import java.time.Instant
 import java.time.LocalDate
 
@@ -23,6 +24,7 @@ internal class M4CacheStore(
         consent: M4Consent,
         summaries: List<M4Summary>,
         activity: List<M6ActivityRow> = emptyList(),
+        recovery: List<M7RecoveryRow> = emptyList(),
     ) = synchronized(m4StateLock) {
         check(isCurrent(consent))
         require(summaries.size in 1..SUMMARY_LIMIT && summaries.map { it.day }.distinct().size == summaries.size)
@@ -44,6 +46,7 @@ internal class M4CacheStore(
                 .put("generation", consent.generation)
                 .put("rows", rows)
                 .put("activity", m6EncodeRows(activity))
+                .put("recovery", m7EncodeRows(recovery))
                 .put("policy", 1)
         prefs.m4Commit { putString("cache", value.toString()) }
     }
@@ -51,6 +54,11 @@ internal class M4CacheStore(
     fun activity(): List<M6ActivityRow> =
         synchronized(m4StateLock) {
             m6CachedActivity(prefs.getString("cache", null), current(), report().status)
+        }
+
+    fun recovery(): List<M7RecoveryRow> =
+        synchronized(m4StateLock) {
+            m7CachedRecovery(prefs.getString("cache", null), current(), report().status)
         }
 
     fun cached(): List<M4Cached> =
