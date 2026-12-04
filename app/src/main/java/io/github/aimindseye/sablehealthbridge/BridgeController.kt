@@ -55,7 +55,7 @@ internal class BridgeController(
             token = null
             operations.clearBatch()
             screen = screen.copy(connected = false, provenanceReport = "")
-            operations.fail("Sleep-only scope was not confirmed")
+            operations.fail(sleepGrantProblem(scopes))
         } else {
             token = access
             operations.clearBatch()

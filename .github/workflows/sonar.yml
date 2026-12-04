@@ -32,7 +32,7 @@ jobs:
       - run: |
           sdkmanager="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)"
           "$sdkmanager" 'platforms;android-37.0' 'build-tools;36.0.0'
-          gradle --no-daemon --console=plain :core:test :core:jacocoTestReport :app:createDebugUnitTestCoverageReport :app:assembleDebug :app:lintDebug
+          python3 -B tools/ci_gradle_retry.py --sonar
           python3 tools/check-coverage.py
       - name: Differential coverage for pull requests
         if: github.event_name == 'pull_request'

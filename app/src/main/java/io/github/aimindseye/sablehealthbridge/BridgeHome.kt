@@ -126,7 +126,16 @@ private fun BridgeTabContent(
                     Text("Sync history", style = MaterialTheme.typography.titleMedium)
                     SyncHistoryPanel(model.sync.history)
                 }
-                BridgeTab.SOURCES -> BridgeSources(model.manual, model.actions, model.sync)
+                BridgeTab.SOURCES -> {
+                    val context = androidx.compose.ui.platform.LocalContext.current
+                    androidx.compose.material3.TextButton(
+                        onClick = {
+                            context.startActivity(android.content.Intent(context, M4CloudActivity::class.java))
+                        },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    ) { Text("Google Health cloud") }
+                    BridgeSources(model.manual, model.actions, model.sync)
+                }
                 BridgeTab.SETTINGS -> BridgeSettings(model, setup)
                 BridgeTab.SLEEP -> Unit
             }

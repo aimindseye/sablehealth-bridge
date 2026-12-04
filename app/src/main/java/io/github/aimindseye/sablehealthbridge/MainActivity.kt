@@ -9,12 +9,9 @@ import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.lifecycleScope
-import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.AuthorizationResult
 import com.google.android.gms.auth.api.identity.Identity
-import com.google.android.gms.common.api.Scope
 import io.github.aimindseye.sablehealthbridge.core.Decision
-import io.github.aimindseye.sablehealthbridge.core.SLEEP_SCOPE
 import io.github.aimindseye.sablehealthbridge.core.SleepSession
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -102,7 +99,7 @@ class MainActivity : ComponentActivity() {
         val ui = BridgeUiPreferences(getSharedPreferences("sbr_ui", MODE_PRIVATE), existing)
         setContent {
             BridgeTheme(ui.appearance) {
-                BridgeHome(controller.screen, sync.state, manualActions(), automaticActions(), ui)
+                M5Home(BridgePresentation(controller.screen, sync.state, manualActions(), automaticActions(), ui))
             }
         }
     }
@@ -141,7 +138,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun launchAuthorization() {
-        val request = AuthorizationRequest.builder().setRequestedScopes(listOf(Scope(SLEEP_SCOPE))).build()
+        val request = probeAuthorizationRequest()
         auth
             .authorize(request)
             .addOnSuccessListener(this) { result -> resolveAuthorization(result) }

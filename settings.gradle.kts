@@ -1,4 +1,13 @@
 pluginManagement {
+    // Resolve the reviewed Kotlin JVM implementation directly when the marker is unavailable.
+    // Keep the version pin and all repository/cache boundaries unchanged.
+    resolutionStrategy {
+        eachPlugin {
+            if (requested.id.id == "org.jetbrains.kotlin.jvm" && requested.version == "2.4.21") {
+                useModule("org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.21")
+            }
+        }
+    }
     repositories {
         google()
         mavenCentral()

@@ -6,7 +6,7 @@
   "version": "0.4.5",
   "scope": "SOURCE_CI_RATCHET_ONLY_RELEASE_HOLD",
   "frozen": {
-    "app/src/main/AndroidManifest.xml": "19db5d97b4796eb65bb949ae0900a62ee63123bb968ff32bc14fd742d91064af",
+    "app/src/main/AndroidManifest.xml": "a42edcdb12c562a83c104cc33b1b5ece0721b7116e9503d346d3a46fffe80668",
     "app/src/test/java/io/github/aimindseye/sablehealthbridge/BridgeControllerTest.kt": "d6b7109cc1312f5b1e182ffee0ccb841cdded4512073246effa957b0c5bba04a"
   },
   "findings": [

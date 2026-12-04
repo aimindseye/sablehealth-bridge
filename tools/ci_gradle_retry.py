@@ -1,6 +1,8 @@
-"""Retry the complete Android CI gate only on a confirmed Maven Central 429."""
+"""Bounded retry of CI builds for explicitly recognized dependency resolution failures."""
+import argparse
 import re
 import subprocess
+import sys
 import time
 
 COMMAND = (
@@ -10,7 +12,17 @@ COMMAND = (
     ':app:assembleDebug', ':app:assembleDebugAndroidTest', ':app:assembleRelease', ':app:lintDebug', ':app:lintRelease',
     'detekt', 'ktlintCheck',
 )
+SONAR_COMMAND = (
+    'gradle', '--no-daemon', '--console=plain', '--no-build-cache', '--rerun-tasks',
+    ':core:test', ':core:jacocoTestReport', ':app:createDebugUnitTestCoverageReport',
+    ':app:assembleDebug', ':app:lintDebug',
+)
 DELAYS = (30, 90)
+KOTLIN_PLUGIN = "Plugin [id: 'org.jetbrains.kotlin.jvm', version: '2.4.21', apply: false] was not found"
+KOTLIN_MARKER = (
+    "could not resolve plugin artifact "
+    "'org.jetbrains.kotlin.jvm:org.jetbrains.kotlin.jvm.gradle.plugin:2.4.21'"
+)
 RATE_LIMIT = re.compile(
     r"Could not GET 'https://repo\.maven\.apache\.org/maven2/[^'\r\n]+'\. "
     r'Received status code 429 from server: Too Many Requests'
@@ -29,6 +41,19 @@ def retryable(log):
     )
 
 
+def retryable_plugin_marker(log):
+    # The same pinned plugin resolved in the Android workflow. Only retry this
+    # exact configuration-phase failure, never a task, test or analyzer failure.
+    return (
+        log.count('FAILURE: Build failed with an exception.') == 1
+        and log.count('* What went wrong:') == 1
+        and KOTLIN_PLUGIN in log
+        and KOTLIN_MARKER in log
+        and 'Execution failed for task ' not in log
+        and not any(line.lstrip().startswith('> Task ') for line in log.splitlines())
+    )
+
+
 def run_once(command):
     lines = []
     with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -39,22 +64,32 @@ def run_once(command):
         return process.wait(), ''.join(lines)
 
 
-def run_gate(run=run_once, pause=time.sleep):
+def run_gate(run=run_once, pause=time.sleep, command=COMMAND):
     for attempt in range(len(DELAYS) + 1):
-        code, log = run(COMMAND)
+        code, log = run(command)
         if code == 0:
             return 0
-        if attempt == len(DELAYS) or not retryable(log):
+        reason = None
+        if retryable(log):
+            reason = 'MAVEN_429'
+        elif retryable_plugin_marker(log):
+            reason = 'KOTLIN_MARKER'
+        if attempt == len(DELAYS) or reason is None:
             return code
         delay = DELAYS[attempt]
-        print(f'CI_MAVEN_429_RETRY attempt={attempt + 2} delay={delay}s', flush=True)
+        print(f'CI_{reason}_RETRY attempt={attempt + 2} delay={delay}s', flush=True)
         pause(delay)
     raise AssertionError('unreachable retry state')
 
 
-def main():
+def main(argv=()):
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--sonar', action='store_true')
+    args = parser.parse_args(argv)
+    if args.sonar:
+        return run_gate(command=SONAR_COMMAND)
     return run_gate()
 
 
 if __name__ == '__main__':
-    raise SystemExit(main())
+    raise SystemExit(main(sys.argv[1:]))

@@ -15,6 +15,7 @@ import io.github.aimindseye.sablehealthbridge.core.RingBattery
 import io.github.aimindseye.sablehealthbridge.core.RingDay
 import io.github.aimindseye.sablehealthbridge.core.RingDayPreview
 import io.github.aimindseye.sablehealthbridge.core.RingOxygenHour
+import io.github.aimindseye.sablehealthbridge.core.RingPulseSlot
 import io.github.aimindseye.sablehealthbridge.core.RingSleepDay
 import io.github.aimindseye.sablehealthbridge.core.RingSleepPhase
 import io.github.aimindseye.sablehealthbridge.core.RingStepSlot
@@ -61,25 +62,18 @@ class RingHistoryUiTest {
         compose.runOnIdle {
             check(calls == listOf("1:true"))
             val day = RingDay(LocalDate.of(2026, 11, 30), ZoneOffset.UTC)
-            val preview = RingDayPreview(day, listOf(RingStepSlot(0, 100, 10)), emptyList())
+            val preview = RingDayPreview(day, listOf(RingStepSlot(0, 100, 10)), listOf(RingPulseSlot(0, 72)))
             result.value = RingReadResult(RingBattery(90, false), "Fixture", preview, null, null)
         }
         compose.onNodeWithText("Import closed day").performScrollTo().assertIsNotEnabled()
         compose.onNodeWithText("Steps: 100 · 1 slots").performScrollTo().assertExists()
+        compose.onNodeWithText("Heart rate: 1 stored samples · 72–72 bpm").performScrollTo().assertExists()
         confirmImport()
         check(calls.last() == "import:true")
-        compose.runOnIdle {
-            val prior = requireNotNull(result.value)
-            result.value =
-                prior.copy(
-                    battery = RingBattery(80, true),
-                    sleep = listOf(RingSleepDay(1, 100, 130, listOf(RingSleepPhase(2, 30)))),
-                    oxygen = listOf(RingOxygenHour(1, 2, 95, 99)),
-                    stepsComplete = false,
-                    pulseComplete = false,
-                )
-        }
+        compose.runOnIdle { result.value = incompleteFixture(requireNotNull(result.value)) }
         assertIncompletePreviewCannotImport()
+        compose.onNodeWithText("2d ago · 30 stage minutes").assertDoesNotExist()
+        compose.onNodeWithText("Selected day: 80–90% stored range").assertDoesNotExist()
         compose.onNodeWithText("+").performScrollTo().performClick()
         compose.onNodeWithText("Import closed day").assertDoesNotExist()
         compose.onNodeWithTag("ring-clock-local").performScrollTo().performClick()
@@ -91,6 +85,19 @@ class RingHistoryUiTest {
         compose.onNodeWithText("Back").performScrollTo().performClick()
         check(calls.last() == "back")
     }
+
+    private fun incompleteFixture(prior: RingReadResult): RingReadResult =
+        prior.copy(
+            battery = RingBattery(80, true),
+            sleep =
+                listOf(
+                    RingSleepDay(1, 100, 130, listOf(RingSleepPhase(2, 30))),
+                    RingSleepDay(2, 100, 130, listOf(RingSleepPhase(2, 30))),
+                ),
+            oxygen = listOf(RingOxygenHour(1, 2, 95, 99), RingOxygenHour(2, 2, 80, 90)),
+            stepsComplete = false,
+            pulseComplete = false,
+        )
 
     private fun confirmImport() {
         compose.onNodeWithTag("ring-import-confirmation").performScrollTo().performClick()

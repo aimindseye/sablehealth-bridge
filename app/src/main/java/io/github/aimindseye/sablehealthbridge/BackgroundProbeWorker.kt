@@ -31,7 +31,11 @@ private const val AUTH_TIMEOUT_SECONDS = 30L
 internal val PROBE_PERMISSIONS = SLEEP_PERMISSIONS + HealthPermission.PERMISSION_READ_HEALTH_DATA_IN_BACKGROUND
 
 internal fun probeAuthorizationRequest(): AuthorizationRequest =
-    AuthorizationRequest.builder().setRequestedScopes(listOf(Scope(SLEEP_SCOPE))).build()
+    AuthorizationRequest
+        .builder()
+        .setRequestedScopes(listOf(Scope(SLEEP_SCOPE)))
+        .setOptOutIncludingGrantedScopes(true)
+        .build()
 
 internal fun backgroundReadAvailable(context: Context): Boolean =
     HealthConnectClient.getSdkStatus(context) == HealthConnectClient.SDK_AVAILABLE &&

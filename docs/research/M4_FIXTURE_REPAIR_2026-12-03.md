@@ -1,0 +1,7 @@
+# M4 fixture and final reported Detekt repair
+
+Status: unqualified source candidate; no release approval. Exact local parent `37542082938abc08560ef30b6770a959f1b467e1`; main `2d379f30ae75710a86fb163c42ee28b0632dab64`. PR #24 remote was last corrected at `bb6a3f705de470116f0652d91ca62ceb49287725`.
+
+Evidence: 51 verified hashes in `m4-coverage-repair-zt5x7dp4.zip`. Format, source contract, Python tests, compilation, APK assembly, lint and ktlint succeeded. App tests 204/219 passed; 15 IllegalArgumentExceptions at direct enable setup in five test classes. The salt must be initialized through `M4State.salt()` before binding/enable; the passing consent test and production flow do this. Exact exception stack traces were not included. This repair initializes the salt for each affected test, leaves consent production checks unchanged, fixes six reported overlength lines, and replaces generic exception capture during permission launch with failure-safe finally cleanup that propagates exceptions.
+
+No coverage result is available for the app on that candidate; previous XML is stale. Fresh app and core JaCoCo XML and both original coverage gates are required. Preserve test XML on failure to enable diagnosis. No changed security configuration, permissions, dependency versions, gate relaxations or device activation. Owner alone merges. Independent ai-g732 qualification and signed device acceptance remain required.

@@ -25,6 +25,27 @@ class ToolchainContractTests(unittest.TestCase):
             self.assertNotIn(pin, plugins)
         self.assertEqual(plugins.count('version "2.4.21"'), 2)
 
+    def test_exact_jvm_plugin_resolution(self):
+        settings = (ROOT / "settings.gradle.kts").read_text()
+        plugin_scope, dependency_scope = settings.split("dependencyResolutionManagement {", 1)
+        expected = (
+            '    resolutionStrategy {\n'
+            '        eachPlugin {\n'
+            '            if (requested.id.id == "org.jetbrains.kotlin.jvm" && requested.version == "2.4.21") {\n'
+            '                useModule("org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.21")\n'
+            '            }\n'
+            '        }\n'
+            '    }\n'
+        )
+        self.assertIn(expected, plugin_scope)
+        self.assertEqual(settings.count("useModule("), 1)
+        self.assertEqual(plugin_scope.count("resolutionStrategy"), 1)
+        self.assertIn("    repositories {\n        google()\n        mavenCentral()\n        gradlePluginPortal()\n    }", plugin_scope)
+        self.assertNotIn("maven {", plugin_scope)
+        self.assertNotIn("useModule(", dependency_scope)
+        self.assertIn("RepositoriesMode.FAIL_ON_PROJECT_REPOS", dependency_scope)
+        self.assertEqual(settings.count("https://"), 1)
+
     def test_runtime_boundaries(self):
         app = (ROOT / "app/build.gradle.kts").read_text()
         self.assertIn('implementation("com.google.guava:guava:33.7.2-android")', app)
