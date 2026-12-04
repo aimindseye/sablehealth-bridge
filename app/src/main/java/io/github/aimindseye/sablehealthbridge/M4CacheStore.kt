@@ -2,6 +2,7 @@ package io.github.aimindseye.sablehealthbridge
 
 import android.content.SharedPreferences
 import io.github.aimindseye.sablehealthbridge.core.M4Summary
+import io.github.aimindseye.sablehealthbridge.core.M6ActivityRow
 import java.time.Instant
 import java.time.LocalDate
 
@@ -21,6 +22,7 @@ internal class M4CacheStore(
     fun save(
         consent: M4Consent,
         summaries: List<M4Summary>,
+        activity: List<M6ActivityRow> = emptyList(),
     ) = synchronized(m4StateLock) {
         check(isCurrent(consent))
         require(summaries.size in 1..SUMMARY_LIMIT && summaries.map { it.day }.distinct().size == summaries.size)
@@ -41,9 +43,15 @@ internal class M4CacheStore(
                 .put("binding", consent.binding)
                 .put("generation", consent.generation)
                 .put("rows", rows)
+                .put("activity", m6EncodeRows(activity))
                 .put("policy", 1)
         prefs.m4Commit { putString("cache", value.toString()) }
     }
+
+    fun activity(): List<M6ActivityRow> =
+        synchronized(m4StateLock) {
+            m6CachedActivity(prefs.getString("cache", null), current(), report().status)
+        }
 
     fun cached(): List<M4Cached> =
         synchronized(m4StateLock) {

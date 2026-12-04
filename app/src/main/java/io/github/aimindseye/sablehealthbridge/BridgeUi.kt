@@ -40,6 +40,9 @@ private const val LIGHT_PRIMARY_ARGB = 0xFF1A6FA0
 private const val DARK_BACKGROUND_ARGB = 0xFF111922
 private const val DARK_SURFACE_ARGB = 0xFF202E3A
 private const val LIGHT_BACKGROUND_ARGB = 0xFFF5F7F9
+private const val DARK_PRIMARY_CONTAINER_ARGB = 0xFF184C68
+private const val LIGHT_PRIMARY_CONTAINER_ARGB = 0xFFD5EAF7
+private const val LIGHT_ON_PRIMARY_CONTAINER_ARGB = 0xFF123F58
 private val darkPrimary = Color(DARK_PRIMARY_ARGB)
 private val lightPrimary = Color(LIGHT_PRIMARY_ARGB)
 
@@ -58,12 +61,16 @@ internal fun BridgeTheme(
         if (dark) {
             darkColorScheme(
                 primary = darkPrimary,
+                primaryContainer = Color(DARK_PRIMARY_CONTAINER_ARGB),
+                onPrimaryContainer = Color.White,
                 background = Color(DARK_BACKGROUND_ARGB),
                 surface = Color(DARK_SURFACE_ARGB),
             )
         } else {
             lightColorScheme(
                 primary = lightPrimary,
+                primaryContainer = Color(LIGHT_PRIMARY_CONTAINER_ARGB),
+                onPrimaryContainer = Color(LIGHT_ON_PRIMARY_CONTAINER_ARGB),
                 background = Color(LIGHT_BACKGROUND_ARGB),
                 surface = Color.White,
             )

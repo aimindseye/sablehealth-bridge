@@ -5,6 +5,7 @@ import io.github.aimindseye.sablehealthbridge.core.M4Observation
 import io.github.aimindseye.sablehealthbridge.core.M4Page
 import io.github.aimindseye.sablehealthbridge.core.M4Summary
 import io.github.aimindseye.sablehealthbridge.core.M4Window
+import io.github.aimindseye.sablehealthbridge.core.M6ActivityRow
 import io.github.aimindseye.sablehealthbridge.core.m4FitbitSource
 import io.github.aimindseye.sablehealthbridge.core.m4Offset
 import io.github.aimindseye.sablehealthbridge.core.m4Pages
@@ -61,6 +62,12 @@ internal class M4CloudApi(
         val steps = if (point == null) null else m4StepCount(point, day)
         return M4Summary(day, zone.id, steps, now)
     }
+
+    fun activity(
+        today: LocalDate,
+        zone: ZoneId,
+        now: Instant,
+    ): List<M6ActivityRow> = M6ActivityApi(::request).read(today, zone, now)
 
     /** Cross-device preview only: source-attributed raw steps and daily oxygen, not an import. */
     fun samsungPresence(
@@ -189,7 +196,7 @@ internal fun m4Envelope(
     return M4Page(points, token?.takeIf { it.isNotEmpty() })
 }
 
-private fun m4Civil(day: LocalDate): JSONObject =
+internal fun m4Civil(day: LocalDate): JSONObject =
     JSONObject()
         .put(
             "date",
@@ -199,12 +206,12 @@ private fun m4Civil(day: LocalDate): JSONObject =
                 .put("day", day.dayOfMonth),
         ).put("time", JSONObject())
 
-private fun m4Date(json: JSONObject): LocalDate {
+internal fun m4Date(json: JSONObject): LocalDate {
     val year = json.getInt("year")
     return LocalDate.of(year, json.getInt("month"), json.getInt("day"))
 }
 
-private fun m4CheckCivil(
+internal fun m4CheckCivil(
     value: JSONObject,
     name: String,
     instant: Instant,
