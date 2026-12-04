@@ -6,6 +6,7 @@ import io.github.aimindseye.sablehealthbridge.core.M4ImportPorts
 import io.github.aimindseye.sablehealthbridge.core.M4Metric
 import io.github.aimindseye.sablehealthbridge.core.M4Summary
 import io.github.aimindseye.sablehealthbridge.core.M4Window
+import io.github.aimindseye.sablehealthbridge.core.M6ActivityRow
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -30,6 +31,12 @@ internal interface M4RunPorts {
         zone: ZoneId,
         now: Instant,
     ): M4Summary
+
+    fun activity(
+        today: LocalDate,
+        zone: ZoneId,
+        now: Instant,
+    ): List<M6ActivityRow> = emptyList()
 
     fun store(
         metric: M4Metric,
@@ -64,6 +71,12 @@ internal class AndroidM4RunPorts(
         zone: ZoneId,
         now: Instant,
     ): M4Summary = api.steps(day, zone, now)
+
+    override fun activity(
+        today: LocalDate,
+        zone: ZoneId,
+        now: Instant,
+    ): List<M6ActivityRow> = api.activity(today, zone, now)
 
     override fun store(
         metric: M4Metric,

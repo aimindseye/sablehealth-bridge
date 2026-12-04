@@ -7,6 +7,8 @@ import io.github.aimindseye.sablehealthbridge.core.M4Metric
 import io.github.aimindseye.sablehealthbridge.core.M4Observation
 import io.github.aimindseye.sablehealthbridge.core.M4Summary
 import io.github.aimindseye.sablehealthbridge.core.M4Window
+import io.github.aimindseye.sablehealthbridge.core.M6ActivityRow
+import io.github.aimindseye.sablehealthbridge.core.M6Metric
 import io.github.aimindseye.sablehealthbridge.core.key
 import kotlinx.coroutines.runBlocking
 import org.junit.Before
@@ -38,7 +40,9 @@ class M4RunSessionTest {
             val result = M4RunSession(state, consent, ports).execute {}
             check(result.status == M4Status.COMPLETE && result.held == 0)
             check(ports.stores == 0 && state.cacheStore.cached().size == 7)
-            check(ports.queried.isEmpty())
+            check(ports.queried.isEmpty() && ports.activityCalls == 1)
+            state.report(consent, result.copy(finished = ports.now().toEpochMilli()))
+            check(state.cacheStore.activity().single().value == 1.25)
         }
 
     @Test
@@ -47,7 +51,7 @@ class M4RunSessionTest {
             val consent = state.enable(ports.binding, true, true)
             val result = M4RunSession(state, consent, ports).execute {}
             check(result.status == M4Status.COMPLETE && result.inserted == 2)
-            check(ports.stores == 2 && ports.local.size == 2)
+            check(ports.stores == 2 && ports.local.size == 2 && ports.activityCalls == 0)
             check(ports.queried == listOf(M4Metric.OXYGEN, M4Metric.ENERGY))
         }
 
@@ -83,6 +87,7 @@ class M4RunSessionTest {
         var invalid = false
         var persist = true
         var stores = 0
+        var activityCalls = 0
         val queried = mutableListOf<M4Metric>()
         private val time = Instant.parse("2026-01-02T01:00:00Z")
         val local = mutableListOf<M4Local>()
@@ -119,6 +124,15 @@ class M4RunSessionTest {
             zone: ZoneId,
             now: Instant,
         ) = M4Summary(day, zone.id, 42L, now)
+
+        override fun activity(
+            today: LocalDate,
+            zone: ZoneId,
+            now: Instant,
+        ): List<M6ActivityRow> {
+            activityCalls++
+            return listOf(M6ActivityRow(M6Metric.DISTANCE, today, zone.id, 1.25, now))
+        }
 
         override fun store(
             metric: M4Metric,

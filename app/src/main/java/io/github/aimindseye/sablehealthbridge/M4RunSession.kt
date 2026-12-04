@@ -49,8 +49,10 @@ internal class M4RunSession(
         if (oxygen.invalid > 0 || energy.invalid > 0) throw M4Pause(M4Status.INCOMPLETE)
         report = importMetric(M4Metric.OXYGEN, oxygen, consent.oxygen, report, progress)
         report = importMetric(M4Metric.ENERGY, energy, consent.energy, report, progress)
+        val activity = if (!consent.oxygen && !consent.energy) ports.activity(today, zone, ports.now()) else emptyList()
+        checkedAt = -1L
         checkAccount()
-        state.cacheStore.save(consent, summaries)
+        state.cacheStore.save(consent, summaries, activity)
         return report.copy(status = M4Status.COMPLETE)
     }
 

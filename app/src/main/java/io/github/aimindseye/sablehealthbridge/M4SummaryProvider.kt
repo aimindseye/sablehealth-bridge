@@ -14,7 +14,9 @@ import java.time.Instant
 internal const val M4_SUMMARY_AUTHORITY = "io.github.aimindseye.sablehealthbridge.cloudsummary"
 internal const val M4_SUMMARY_PERMISSION = "io.github.aimindseye.sablehealthbridge.permission.READ_CLOUD_SUMMARY"
 private const val HEALTH_PACKAGE = "io.github.aimindseye.sablehealth"
-private val summaryColumns =
+private const val M4_SUMMARY_MIME = "vnd.android.cursor.dir/vnd.sable.cloud-summary.v1"
+private val m6ActivityUri = "content://$M4_SUMMARY_AUTHORITY/v2/activity".toUri()
+internal val summaryColumns =
     arrayOf(
         "schema_version",
         "metric",
@@ -37,7 +39,9 @@ class M4SummaryProvider : ContentProvider() {
         val ctx = requireNotNull(context)
         val uid = Binder.getCallingUid()
         val pm = ctx.packageManager
-        require(uri == "content://$M4_SUMMARY_AUTHORITY/v1/steps".toUri()) { "Unsupported summary path" }
+        require(uri == "content://$M4_SUMMARY_AUTHORITY/v1/steps".toUri() || uri == m6ActivityUri) {
+            "Unsupported summary path"
+        }
         val expectedPackage =
             callingPackage == HEALTH_PACKAGE &&
                 pm.getPackagesForUid(uid).orEmpty().contains(HEALTH_PACKAGE)
@@ -55,12 +59,14 @@ class M4SummaryProvider : ContentProvider() {
     ): Cursor {
         authorize(uri)
         m4ValidateSummaryQuery(projection, selection, selectionArgs, sortOrder)
-        return m4SummaryCursor(M4State(requireNotNull(context)), Instant.now())
+        val state = M4State(requireNotNull(context))
+        val now = Instant.now()
+        return if (uri == m6ActivityUri) m6ActivityCursor(state, now) else m4SummaryCursor(state, now)
     }
 
     override fun getType(uri: Uri): String {
         authorize(uri)
-        return "vnd.android.cursor.dir/vnd.sable.cloud-summary.v1"
+        return if (uri == m6ActivityUri) "vnd.android.cursor.dir/vnd.sable.cloud-summary.v2" else M4_SUMMARY_MIME
     }
 
     override fun insert(
