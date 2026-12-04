@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -37,9 +38,12 @@ class M5HomeTest {
             )
         compose.setContent { MaterialTheme { M5Home(model) } }
         compose.onNodeWithText("Google cloud sync off").assertIsDisplayed()
+        compose.onNodeWithTag("m5-tab-STATUS").assertIsSelected()
         compose.onNodeWithTag("m5-tab-DEVICES").performClick()
         compose.onNodeWithText("COLMI R02 devices").assertIsDisplayed()
+        compose.onNodeWithTag("m5-tab-DEVICES").assertIsSelected()
         compose.onNodeWithTag("m5-tab-SETTINGS").performClick()
+        compose.onNodeWithTag("m5-tab-SETTINGS").assertIsSelected()
         compose.onNodeWithText("Advanced diagnostics and settings").performClick()
         compose.onNodeWithText("Return to status").assertIsDisplayed()
         compose.onNodeWithText("Return to status").performClick()

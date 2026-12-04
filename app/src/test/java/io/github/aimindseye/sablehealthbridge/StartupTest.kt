@@ -36,6 +36,24 @@ class StartupTest {
         compose.onNodeWithText("Google cloud sync off").assertIsDisplayed()
         compose.onNodeWithText("Sync now").assertIsNotEnabled()
         compose.onNodeWithText("Google Health setup").assertIsDisplayed()
+        captureFrame("$theme-launcher")
+        compose.onNodeWithTag("m5-tab-DEVICES").performClick()
+        compose.onNodeWithText("COLMI R02 devices").assertIsDisplayed()
+        captureFrame("$theme-devices")
+        compose.onNodeWithTag("m5-tab-SETTINGS").performClick()
+        compose.onNodeWithText("Appearance").assertIsDisplayed()
+        captureFrame("$theme-settings")
+        compose.onNodeWithText("Advanced diagnostics and settings").performClick()
+        compose.onNodeWithText("Setup · 1/3").assertIsDisplayed()
+        compose.onNodeWithText("Setup later").performClick()
+        compose.onNodeWithTag("sync-now").assertIsNotEnabled()
+        compose.onNodeWithTag("sync-manual").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("google-connect").assertIsDisplayed()
+        compose.onNodeWithTag("health-connect").assertIsDisplayed()
+        compose.onNodeWithTag("preview-sleep").assertIsNotEnabled()
+    }
+
+    private fun captureFrame(name: String) {
         val image =
             compose.runOnIdle {
                 val view = compose.activity.window.decorView
@@ -45,17 +63,8 @@ class StartupTest {
             }
         val directory = File("build/reports/sbr1-visual")
         check(directory.isDirectory || directory.mkdirs())
-        File(directory, "$theme-launcher.png").outputStream().use {
+        File(directory, "$name.png").outputStream().use {
             check(image.compress(Bitmap.CompressFormat.PNG, 100, it))
         }
-        compose.onNodeWithTag("m5-tab-SETTINGS").performClick()
-        compose.onNodeWithText("Advanced diagnostics and settings").performClick()
-        compose.onNodeWithText("Setup · 1/3").assertIsDisplayed()
-        compose.onNodeWithText("Setup later").performClick()
-        compose.onNodeWithTag("sync-now").assertIsNotEnabled()
-        compose.onNodeWithTag("sync-manual").assertIsDisplayed().performClick()
-        compose.onNodeWithTag("google-connect").assertIsDisplayed()
-        compose.onNodeWithTag("health-connect").assertIsDisplayed()
-        compose.onNodeWithTag("preview-sleep").assertIsNotEnabled()
     }
 }
