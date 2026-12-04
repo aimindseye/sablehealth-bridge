@@ -33,10 +33,9 @@ class StartupTest {
 
     private fun verifyAndCapture(theme: String) {
         compose.onNodeWithText("Sable Health Bridge").assertIsDisplayed()
-        compose.onNodeWithText("Setup · 1/3").assertIsDisplayed()
-        compose.onNodeWithText("Setup later").performClick()
-        compose.onNodeWithTag("sync-now").assertIsNotEnabled()
-        compose.onNodeWithTag("sync-manual").assertIsDisplayed()
+        compose.onNodeWithText("Google cloud sync off").assertIsDisplayed()
+        compose.onNodeWithText("Sync now").assertIsNotEnabled()
+        compose.onNodeWithText("Google Health setup").assertIsDisplayed()
         val image =
             compose.runOnIdle {
                 val view = compose.activity.window.decorView
@@ -49,7 +48,12 @@ class StartupTest {
         File(directory, "$theme-launcher.png").outputStream().use {
             check(image.compress(Bitmap.CompressFormat.PNG, 100, it))
         }
-        compose.onNodeWithTag("sync-manual").performClick()
+        compose.onNodeWithTag("m5-tab-SETTINGS").performClick()
+        compose.onNodeWithText("Advanced diagnostics and settings").performClick()
+        compose.onNodeWithText("Setup · 1/3").assertIsDisplayed()
+        compose.onNodeWithText("Setup later").performClick()
+        compose.onNodeWithTag("sync-now").assertIsNotEnabled()
+        compose.onNodeWithTag("sync-manual").assertIsDisplayed().performClick()
         compose.onNodeWithTag("google-connect").assertIsDisplayed()
         compose.onNodeWithTag("health-connect").assertIsDisplayed()
         compose.onNodeWithTag("preview-sleep").assertIsNotEnabled()
