@@ -99,7 +99,7 @@ class MainActivity : ComponentActivity() {
         val ui = BridgeUiPreferences(getSharedPreferences("sbr_ui", MODE_PRIVATE), existing)
         setContent {
             BridgeTheme(ui.appearance) {
-                BridgeHome(controller.screen, sync.state, manualActions(), automaticActions(), ui)
+                M5Home(BridgePresentation(controller.screen, sync.state, manualActions(), automaticActions(), ui))
             }
         }
     }

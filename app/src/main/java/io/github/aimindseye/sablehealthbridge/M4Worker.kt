@@ -100,6 +100,10 @@ class M4Worker(
                 val state = M4State(applicationContext)
                 val consent = state.current() ?: return@withLock Result.success()
                 if (inputData.getString(M4_GENERATION) != consent.generation) return@withLock Result.success()
+                if (consent.oxygen || consent.energy) {
+                    state.report(consent, M4Report(M4Status.INCOMPLETE, Instant.now().toEpochMilli(), 0, 0, 0, 0, 0))
+                    return@withLock Result.success()
+                }
                 m4RunWorker(state, consent, { m4Silent(applicationContext) }) { token, progress ->
                     val ports = AndroidM4RunPorts(applicationContext, state, consent, token)
                     M4RunSession(state, consent, ports).execute(progress)

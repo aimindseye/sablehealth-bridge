@@ -80,7 +80,7 @@ class M4CloudActivity : ComponentActivity() {
                 token: String,
                 binding: String,
                 salt: String,
-            ): M4Preview = withContext(Dispatchers.IO) { readM4Preview(token, binding, salt) }
+            ): M4Preview = withContext(Dispatchers.IO) { readM4Preview(token, binding, salt, summaryOnly = true) }
 
             override fun permissions(
                 generation: Long,
@@ -144,7 +144,7 @@ class M4CloudActivity : ComponentActivity() {
                 }
             }
             BridgeTheme(ui.appearance) {
-                M4CloudScreen(foreground) { finish() }
+                M4CloudScreen(foreground, allowMeasurementImports = false) { finish() }
             }
         }
     }
@@ -158,6 +158,7 @@ class M4CloudActivity : ComponentActivity() {
 @Composable
 internal fun M4CloudScreen(
     foreground: M4Foreground,
+    allowMeasurementImports: Boolean = true,
     back: () -> Unit,
 ) {
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -176,7 +177,7 @@ internal fun M4CloudScreen(
                 val connectLabel = if (foreground.connected) "Reconnect" else "Authorize read access"
                 M4Button(connectLabel, !foreground.busy, foreground::connect)
                 M4Button(
-                    "Preview seven days",
+                    if (allowMeasurementImports) "Preview seven days" else "Verify Google Health access",
                     foreground.connected && !foreground.busy,
                     foreground::preview,
                 )
@@ -184,20 +185,28 @@ internal fun M4CloudScreen(
                 M4Button("Enable summaries only", foreground.ready && !foreground.busy) {
                     foreground.enable(false, false)
                 }
-                M4Button("Enable SpO₂ + summaries", foreground.ready && !foreground.busy) {
-                    foreground.requestImports(false)
-                }
-                val canEnableEnergy = foreground.ready && foreground.energyReady && !foreground.busy
-                M4Button("Enable SpO₂ + active calories + summaries", canEnableEnergy) {
-                    foreground.requestImports(true)
+                if (allowMeasurementImports) {
+                    M4Button("Enable SpO₂ + summaries", foreground.ready && !foreground.busy) {
+                        foreground.requestImports(false)
+                    }
+                    val canEnableEnergy = foreground.ready && foreground.energyReady && !foreground.busy
+                    M4Button("Enable SpO₂ + active calories + summaries", canEnableEnergy) {
+                        foreground.requestImports(true)
+                    }
+                } else {
+                    Text("Cloud measurements remain read-only until independently qualified.")
                 }
             } else {
                 M4Button("Sync now", !foreground.busy, foreground.syncNow)
                 M4Button("Stop new cloud sync", true, foreground::disconnect)
             }
             Text(
-                "Samsung imports: preview only. No step records written. " +
-                    "Active calories require live conversion and explicit consent.",
+                if (allowMeasurementImports) {
+                    "Samsung imports: preview only. No step records written. " +
+                        "Active calories require live conversion and explicit consent."
+                } else {
+                    "After enabling summaries, view Google Health steps in Sable Health. No Health Connect writes."
+                },
                 style = MaterialTheme.typography.bodySmall,
             )
             Text(foreground.history, style = MaterialTheme.typography.bodySmall)

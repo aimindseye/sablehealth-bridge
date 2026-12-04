@@ -95,7 +95,24 @@ internal class M4Foreground(
     val authorizationCurrent: (Long) -> Boolean = { generation -> generation == requestId && busy }
 
     fun refresh() {
-        enabled = state.current() != null
+        val wasEnabled = enabled
+        val current = state.current()
+        enabled = current != null
+        if (!wasEnabled && current != null) {
+            message =
+                if (current.oxygen || current.energy) {
+                    "Measurement mode paused. Stop new cloud sync, then enable summaries only."
+                } else {
+                    "Cloud summary sync enabled. Android scheduling is best effort."
+                }
+        }
+        val stopped = state.report().status
+        if (wasEnabled && !enabled && stopped != M4Status.OFF) {
+            message = "Cloud sync paused: ${stopped.name}. Authorize again to resume."
+            details = ""
+            ready = false
+            energyReady = false
+        }
         val report = m4ForegroundStatus(state)
         status = report.first
         history = report.second
