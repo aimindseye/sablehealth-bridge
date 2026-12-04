@@ -40,8 +40,10 @@ data class M6ActivityRow(
         require(metric != M6Metric.EXERCISE_SESSIONS || value == value.toLong().toDouble())
     }
 
-    fun fresh(now: Instant): Boolean =
-        retrieved <= now && Duration.between(retrieved, now) <= Duration.ofMinutes(FRESH_MINUTES)
+    fun fresh(now: Instant): Boolean {
+        val age = Duration.between(retrieved, now)
+        return retrieved <= now && age <= Duration.ofMinutes(FRESH_MINUTES)
+    }
 }
 
 data class M6Exercise(

@@ -2,9 +2,9 @@ package io.github.aimindseye.sablehealthbridge
 
 import android.database.Cursor
 import android.database.MatrixCursor
-import io.github.aimindseye.sablehealthbridge.core.M6_ACTIVITY_POLICY
 import io.github.aimindseye.sablehealthbridge.core.M6ActivityRow
 import io.github.aimindseye.sablehealthbridge.core.M6Metric
+import io.github.aimindseye.sablehealthbridge.core.M6_ACTIVITY_POLICY
 import io.github.aimindseye.sablehealthbridge.core.m6ValidateRows
 import org.json.JSONArray
 import org.json.JSONObject
@@ -32,7 +32,9 @@ internal fun m6CachedActivity(
     consent: M4Consent?,
     status: M4Status,
 ): List<M6ActivityRow> {
-    if (raw == null || consent == null || consent.oxygen || consent.energy || status != M4Status.COMPLETE) {
+    val summaryOnly = consent?.let { !it.oxygen && !it.energy } == true
+    val completeSummary = summaryOnly && status == M4Status.COMPLETE
+    if (raw == null || consent == null || !completeSummary) {
         return emptyList()
     }
     return runCatching {

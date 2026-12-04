@@ -75,10 +75,18 @@ class M6ActivityApiTest {
                 }
             }
         check(api.read(day, zone, now).single().metric == M6Metric.TOTAL_CALORIES)
+        check(m6ExerciseUrl(day, "a+b").contains("pageToken=a%2Bb"))
+    }
+
+    @Test
+    fun authorizationAndCancellationPropagate() {
         check(runCatching { m6Optional { throw Hold("M4 API HTTP 401") } }.exceptionOrNull() is Hold)
         check(runCatching { m6Optional { throw CancellationException() } }.exceptionOrNull() is CancellationException)
+    }
+
+    @Test
+    fun malformedOptionalResultIsNotPublished() {
         check(m6Optional { throw IllegalArgumentException() }.isEmpty())
-        check(m6ExerciseUrl(day, "a+b").contains("pageToken=a%2Bb"))
     }
 
     @Test

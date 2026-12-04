@@ -42,7 +42,8 @@ class M4RunSessionTest {
             check(ports.stores == 0 && state.cacheStore.cached().size == 7)
             check(ports.queried.isEmpty() && ports.activityCalls == 1)
             state.report(consent, result.copy(finished = ports.now().toEpochMilli()))
-            check(state.cacheStore.activity().single().value == 1.25)
+            val activity = state.cacheStore.activity().single()
+            check(activity.value == 1.25)
         }
 
     @Test
