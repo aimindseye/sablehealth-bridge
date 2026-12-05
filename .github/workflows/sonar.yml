@@ -35,8 +35,8 @@ jobs:
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         run: test -n "$SONAR_TOKEN"
-      - run: |
-        if: steps.scope.outputs.full != 'false'
+      - if: steps.scope.outputs.full != 'false'
+        run: |
           sdkmanager="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)"
           "$sdkmanager" 'platforms;android-37.0' 'build-tools;36.0.0'
           python3 -B tools/ci_gradle_retry.py --sonar
