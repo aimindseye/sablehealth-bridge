@@ -85,7 +85,8 @@ internal class M4State(
     ): M4Consent =
         synchronized(m4StateLock) {
             check(current() == null)
-            check(!(oxygen || energy) || restoredJournal.all.isEmpty()) { "Archived write history requires reconciliation" }
+            val archiveClear = restoredJournal.all.isEmpty()
+            check(!(oxygen || energy) || archiveClear) { "Archived write history requires reconciliation" }
             bind(binding)
             prefs.m4Commit {
                 putString("generation", UUID.randomUUID().toString())

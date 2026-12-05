@@ -20,9 +20,9 @@ class M8RecoveryStoreTest {
     private val cloud = context.getSharedPreferences("sbr_m4_sync", Context.MODE_PRIVATE)
     private val cloudJournal = context.getSharedPreferences("sbr_m4_journal", Context.MODE_PRIVATE)
     private val archive = context.getSharedPreferences(M8_RECOVERY_PREFS, Context.MODE_PRIVATE)
-    private val sleepKey = "seen_sb-r1-" + "a".repeat(64)
-    private val ringKey = "day_1796342400"
-    private val cloudKey = "m4-v1-" + "b".repeat(64)
+    private val sleepId = "seen_sb-r1-" + "a".repeat(64)
+    private val ringId = "day_1796342400"
+    private val cloudId = "m4-v1-" + "b".repeat(64)
     private val cloudValue = "c".repeat(64) + ":RESERVED"
 
     @Test
@@ -35,14 +35,14 @@ class M8RecoveryStoreTest {
         check(runCatching { state.enable(registration, ZoneOffset.UTC, false) }.isFailure)
         state.report(consent, "Held", 7)
         check(state.status() == "Held" && state.cursor() == 1)
-        check(!state.attempted(ringKey))
-        state.reserve(consent, ringKey)
-        check(M8RingState(context).attempted(ringKey))
+        check(!state.attempted(ringId))
+        state.reserve(consent, ringId)
+        check(M8RingState(context).attempted(ringId))
         check(state.attempted("day_1796342401"))
-        check(runCatching { state.reserve(consent, ringKey) }.isFailure)
+        check(runCatching { state.reserve(consent, ringId) }.isFailure)
         check(runCatching { state.reserveManual("day_1") }.isFailure)
-        state.confirm(ringKey)
-        check(ringJournal.getString(ringKey, null) == "CONFIRMED")
+        state.confirm(ringId)
+        check(ringJournal.getString(ringId, null) == "CONFIRMED")
         state.stop()
         state.report(consent, "Stale", 2)
         check(state.current() == null && state.status() == "Stopped")
@@ -57,9 +57,13 @@ class M8RecoveryStoreTest {
 
     @Test
     fun backupRestoresSafetyButNotRegistrationOrConsent() {
-        sleep.edit().putString(sleepKey, "PREVIOUSLY_CONFIRMED").putInt("minutes", 60).commit()
-        ringJournal.edit().putString(ringKey, "RESERVED").commit()
-        cloudJournal.edit().putString(cloudKey, cloudValue).commit()
+        sleep
+            .edit()
+            .putString(sleepId, "PREVIOUSLY_CONFIRMED")
+            .putInt("minutes", 60)
+            .commit()
+        ringJournal.edit().putString(ringId, "RESERVED").commit()
+        cloudJournal.edit().putString(cloudId, cloudValue).commit()
         cloud.edit().putString("binding", "not-exported").commit()
         val store = bridgeBackupStore(context)
         val values = store.snapshot()
@@ -70,13 +74,13 @@ class M8RecoveryStoreTest {
         store.restore("recovery", values)
         store.restore("sync", values)
         check(sleep.getInt("minutes", 0) == 60 && !sleep.contains("generation"))
-        check(sleep.getString(sleepKey, null) == "PREVIOUSLY_CONFIRMED")
-        check(ringJournal.getString(ringKey, null) == "RESERVED" && !ring.contains("generation"))
-        check(archive.getString(cloudKey, null) == cloudValue && cloudJournal.all.isEmpty())
+        check(sleep.getString(sleepId, null) == "PREVIOUSLY_CONFIRMED")
+        check(ringJournal.getString(ringId, null) == "RESERVED" && !ring.contains("generation"))
+        check(archive.getString(cloudId, null) == cloudValue && cloudJournal.all.isEmpty())
         check(!cloud.contains("binding"))
-        sleep.edit().putString(sleepKey, "UNRESOLVED_ATTEMPT").commit()
+        sleep.edit().putString(sleepId, "UNRESOLVED_ATTEMPT").commit()
         store.restore("recovery", values)
-        check(sleep.getString(sleepKey, null) == "UNRESOLVED_ATTEMPT")
+        check(sleep.getString(sleepId, null) == "UNRESOLVED_ATTEMPT")
         val legacy = values.filterKeys { !it.startsWith("recovery/") }
         store.validate(legacy)
         store.restore("sync", legacy)

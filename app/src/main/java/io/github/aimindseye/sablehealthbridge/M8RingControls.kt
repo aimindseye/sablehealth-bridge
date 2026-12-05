@@ -1,5 +1,6 @@
 package io.github.aimindseye.sablehealthbridge
 
+import android.content.Context
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Text
@@ -21,11 +22,17 @@ import java.time.ZoneOffset
 
 private const val M8_REFRESH_MS = 2000L
 
+internal class M8RingControlPorts(
+    val schedule: suspend (Context, M8RingConsent) -> Unit = ::m8ScheduleRing,
+    val stop: (Context) -> Unit = ::m8StopRing,
+)
+
 @Composable
 internal fun M8RingControls(
     registration: RegisteredRing?,
     preview: RingReadResult?,
     busy: Boolean,
+    ports: M8RingControlPorts = M8RingControlPorts(),
     grant: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -47,32 +54,42 @@ internal fun M8RingControls(
     Text("One completed day per hourly job; overlap and uncertain writes are held. Sleep/oxygen remain previews.")
     if (enabled) {
         TextButton(onClick = {
-            runCatching { m8StopRing(context) }.onSuccess {
-                enabled = false
-                status = state.status()
-            }.onFailure { status = "Stop not confirmed" }
+            runCatching { ports.stop(context) }
+                .onSuccess {
+                    enabled = false
+                    status = state.status()
+                }.onFailure { status = "Stop not confirmed" }
         }, enabled = !scheduling) { Text("Stop automatic ring sync") }
     } else {
-        TextButton(onClick = grant, enabled = registration != null && !busy && !scheduling) { Text("Grant background ring access") }
+        TextButton(
+            onClick = grant,
+            enabled = registration != null && !busy && !scheduling,
+        ) { Text("Grant background ring access") }
         Row {
-            Checkbox(checked = confirmed, onCheckedChange = { confirmed = it }, enabled = preview != null && !busy && !scheduling)
+            Checkbox(
+                checked = confirmed,
+                onCheckedChange = { confirmed = it },
+                enabled = preview != null && !busy && !scheduling,
+                modifier = Modifier.testTag("m8-ring-confirm"),
+            )
             Text("Verified day and clock; other ring writers paused")
         }
-        val eligible = registration != null && preview?.stepsComplete == true && preview.pulseComplete && !busy && !scheduling && confirmed
+        val complete = preview?.stepsComplete == true && preview.pulseComplete
+        val eligible = registration != null && complete && !busy && !scheduling && confirmed
         TextButton(onClick = {
             scheduling = true
             scope.launch {
                 try {
                     val selected = checkNotNull(preview).day.day.zone
                     val consent = state.enable(checkNotNull(registration), selected, selected != ZoneOffset.UTC)
-                    m8ScheduleRing(context, consent)
+                    ports.schedule(context, consent)
                     enabled = true
                     status = state.status()
                 } catch (cancelled: CancellationException) {
-                    runCatching { m8StopRing(context) }
+                    runCatching { ports.stop(context) }
                     throw cancelled
                 } catch (_: Exception) {
-                    runCatching { m8StopRing(context) }
+                    runCatching { ports.stop(context) }
                     status = "Scheduling not confirmed"
                 } finally {
                     scheduling = false

@@ -9,7 +9,10 @@ private val cloudKey = Regex("cloud:m4-v1-[a-f0-9]{64}")
 private val cloudValue = Regex("[a-f0-9]{64}:(RESERVED|CONFIRMED)")
 
 /** No token, salt, account binding, Bluetooth address, raw metric or permission is archived. */
-fun validM8RecoveryRow(key: String, value: String): Boolean =
+fun validM8RecoveryRow(
+    key: String,
+    value: String,
+): Boolean =
     when {
         sleepKey.matches(key) -> value in setOf("PREVIOUSLY_CONFIRMED", "UNRESOLVED_ATTEMPT")
         ringKey.matches(key) -> value in setOf("RESERVED", "CONFIRMED")
@@ -18,7 +21,11 @@ fun validM8RecoveryRow(key: String, value: String): Boolean =
     }
 
 /** An uncertain reservation takes precedence. Conflicting fingerprints require manual reconciliation. */
-fun mergeM8RecoveryRow(key: String, current: String?, restored: String): String {
+fun mergeM8RecoveryRow(
+    key: String,
+    current: String?,
+    restored: String,
+): String {
     require(validM8RecoveryRow(key, restored))
     if (current == null || current == restored) return restored
     require(validM8RecoveryRow(key, current))
@@ -33,14 +40,16 @@ fun mergeM8RecoveryRow(key: String, current: String?, restored: String): String 
 }
 
 fun encodeM8Recovery(rows: Map<String, String>): Map<String, String> {
-    val text = rows.toSortedMap().entries.joinToString("\n") { (key, value) ->
-        require(validM8RecoveryRow(key, value))
-        "$key|$value"
-    }
+    val text =
+        rows.toSortedMap().entries.joinToString("\n") { (key, value) ->
+            require(validM8RecoveryRow(key, value))
+            "$key|$value"
+        }
     require(text.length <= MAX_RECOVERY_CHARS) { "Recovery archive too large; do not reset" }
-    return mapOf(PREFIX to "1") + text.chunked(CHUNK_SIZE).mapIndexed { index, part ->
-        "$PREFIX$index" to part
-    }
+    return mapOf(PREFIX to "1") +
+        text.chunked(CHUNK_SIZE).mapIndexed { index, part ->
+            "$PREFIX$index" to part
+        }
 }
 
 fun decodeM8Recovery(fields: Map<String, String>): Map<String, String> {

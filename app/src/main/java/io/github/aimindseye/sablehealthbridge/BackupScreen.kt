@@ -78,7 +78,10 @@ internal fun BackupScreen(
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Text("Backup & restore", style = MaterialTheme.typography.titleLarge)
-            Text("Encrypted settings and write-safety history. Stop all sync first. Health Connect, credentials and registration are separate.")
+            Text(
+                "Encrypted settings and write-safety history. Stop all sync first. " +
+                    "Health Connect, credentials and registration are separate.",
+            )
             BackupPasswordFields(session)
             BackupAction("Create encrypted backup", session.canSave) { save.launch(fileName) }
             BackupAction("Open encrypted backup", session.canOpen) { open.launch(arrayOf("*/*")) }

@@ -8,6 +8,8 @@ import android.database.Cursor
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import androidx.test.core.app.ApplicationProvider
+import io.github.aimindseye.sablehealthbridge.core.BackupCipher
+import io.github.aimindseye.sablehealthbridge.core.BackupPayload
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -71,17 +73,73 @@ class BackupFilesTest {
             file.delete()
         }
     }
+
+    @Test
+    fun authenticatedButDifferentDocumentCannotPassExportVerification() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val prefs = context.getSharedPreferences("backup-reopen-fixture", Context.MODE_PRIVATE)
+        prefs
+            .edit()
+            .clear()
+            .putString("appearance", "dark")
+            .commit()
+        val store =
+            PreferenceBackupStore(
+                listOf(
+                    BackupGroup(
+                        BackupCategory("ui", "Appearance", "Fixture"),
+                        prefs,
+                        { field -> if (field == "appearance") backupString { it in setOf("dark", "light") } else null },
+                    ),
+                ),
+            )
+        val file = File.createTempFile("backup-original", ".bin", context.cacheDir)
+        val alternate = File.createTempFile("backup-alternate", ".bin", context.cacheDir)
+        val password = UUID.randomUUID().toString().toCharArray()
+        try {
+            val different = mapOf("ui/" to "1", "ui/appearance" to "light")
+            alternate.writeBytes(BackupCipher.encrypt(BackupPayload.encode("fixture", different), password))
+            val provider = BackupTestProvider(file, alternate)
+            provider.attachInfo(
+                context,
+                ProviderInfo().apply {
+                    authority = "backup.reopen.fixture"
+                    packageName = context.packageName
+                    applicationInfo = context.applicationInfo
+                    exported = false
+                },
+            )
+            ShadowContentResolver.registerProviderInternal("backup.reopen.fixture", provider)
+            val uri = Uri.parse("content://backup.reopen.fixture/file")
+            val files = BackupFiles(context.contentResolver, "fixture", store)
+            val failure = runCatching { files.export(uri, password) }.exceptionOrNull()
+            check(failure is IllegalStateException && provider.reads == 2)
+            check(prefs.getString("appearance", null) == "dark")
+        } finally {
+            password.fill('\u0000')
+            file.delete()
+            alternate.delete()
+        }
+    }
 }
 
 private class BackupTestProvider(
     private val file: File,
+    private val alternate: File? = null,
 ) : ContentProvider() {
+    var reads = 0
+        private set
+
     override fun onCreate() = true
 
     override fun openFile(
         uri: Uri,
         mode: String,
-    ): ParcelFileDescriptor = ParcelFileDescriptor.open(file, ParcelFileDescriptor.parseMode(mode))
+    ): ParcelFileDescriptor {
+        if (mode == "r") reads++
+        val selected = if (mode == "r" && reads >= 2) alternate ?: file else file
+        return ParcelFileDescriptor.open(selected, ParcelFileDescriptor.parseMode(mode))
+    }
 
     override fun getType(uri: Uri) = "application/octet-stream"
 

@@ -21,23 +21,29 @@ internal class M8RecoveryBackupStore(
     private val ringJournal = context.getSharedPreferences(M8_RING_JOURNAL, Context.MODE_PRIVATE)
     private val archived = context.getSharedPreferences(M8_RECOVERY_PREFS, Context.MODE_PRIVATE)
 
-    override val categories = base.categories + BackupCategory(
-        RECOVERY_CATEGORY,
-        "Write-safety history",
-        "Merge first; stop sync. Prior attempts stay held. Cloud write history is archived, not rebound.",
-    )
+    override val categories =
+        base.categories +
+            BackupCategory(
+                RECOVERY_CATEGORY,
+                "Write-safety history",
+                "Merge first; stop sync. Prior attempts stay held. Cloud write history is archived, not rebound.",
+            )
 
-    override fun snapshot(): Map<String, String> = locked {
-        ensureStopped()
-        base.snapshot() + encodeM8Recovery(collect())
-    }
+    override fun snapshot(): Map<String, String> =
+        locked {
+            ensureStopped()
+            base.snapshot() + encodeM8Recovery(collect())
+        }
 
     override fun validate(values: Map<String, String>) {
         base.validate(settings(values))
         recovery(values)
     }
 
-    override fun restore(category: String, values: Map<String, String>) = locked {
+    override fun restore(
+        category: String,
+        values: Map<String, String>,
+    ) = locked {
         validate(values)
         ensureStopped()
         val rows = recovery(values)
@@ -46,7 +52,11 @@ internal class M8RecoveryBackupStore(
             restoreRows(rows)
         } else {
             val existing = collect()
-            check(rows.all { (key, value) -> existing[key]?.let { mergeM8RecoveryRow(key, it, value) == it } == true }) {
+            val safe =
+                rows.all { (key, value) ->
+                    existing[key]?.let { mergeM8RecoveryRow(key, it, value) == it } == true
+                }
+            check(safe) {
                 "Restore write-safety history first"
             }
             base.restore(category, settings(values))
@@ -61,7 +71,8 @@ internal class M8RecoveryBackupStore(
     }
 
     private fun ensureStopped() {
-        check(listOf(sleep, cloud, ring).none { it.contains("generation") }) { "Stop all automatic synchronization first" }
+        val stopped = listOf(sleep, cloud, ring).none { it.contains("generation") }
+        check(stopped) { "Stop all automatic synchronization first" }
     }
 
     private fun collect(): Map<String, String> {
@@ -73,13 +84,6 @@ internal class M8RecoveryBackupStore(
         return result
     }
 
-    private fun addRows(result: MutableMap<String, String>, rows: Map<String, *>, prefix: String) {
-        for ((key, value) in rows) {
-            val qualified = prefix + key
-            result[qualified] = mergeM8RecoveryRow(qualified, result[qualified], value as String)
-        }
-    }
-
     private fun restoreRows(rows: Map<String, String>) {
         val current = collect()
         val merged = rows.mapValues { (key, value) -> mergeM8RecoveryRow(key, current[key], value) }
@@ -88,15 +92,31 @@ internal class M8RecoveryBackupStore(
         writeRows(ringJournal, merged, "ring:")
     }
 
-    private fun writeRows(prefs: SharedPreferences, rows: Map<String, String>, prefix: String) {
-        val editor = prefs.edit()
-        rows.filterKeys { it.startsWith(prefix) }.forEach { (key, value) ->
-            editor.putString(key.removePrefix(prefix), value)
+    private fun <T> locked(action: () -> T): T =
+        synchronized(settingsLock) {
+            synchronized(m4StateLock) { synchronized(m8RingLock, action) }
         }
-        check(editor.commit())
-    }
+}
 
-    private fun <T> locked(action: () -> T): T = synchronized(settingsLock) {
-        synchronized(m4StateLock) { synchronized(m8RingLock, action) }
+private fun addRows(
+    result: MutableMap<String, String>,
+    rows: Map<String, *>,
+    prefix: String,
+) {
+    for ((key, value) in rows) {
+        val qualified = prefix + key
+        result[qualified] = mergeM8RecoveryRow(qualified, result[qualified], value as String)
     }
+}
+
+private fun writeRows(
+    prefs: SharedPreferences,
+    rows: Map<String, String>,
+    prefix: String,
+) {
+    val editor = prefs.edit()
+    rows.filterKeys { it.startsWith(prefix) }.forEach { (key, value) ->
+        editor.putString(key.removePrefix(prefix), value)
+    }
+    check(editor.commit())
 }

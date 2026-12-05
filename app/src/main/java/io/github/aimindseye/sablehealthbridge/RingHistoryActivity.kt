@@ -65,26 +65,30 @@ class RingHistoryActivity : ComponentActivity() {
                                     .onFailure { status = "Health Connect access unavailable" }
                             },
                             onImport = ::applyHistory,
-                            onForget = {
-                                if (M8RingState(this@RingHistoryActivity).current() != null) m8StopRing(this@RingHistoryActivity)
-                                registry.forget()
-                                registration = null
-                                result = null
-                            },
+                            onForget = ::forgetRing,
                             onBack = ::finish,
+                            autoControls = {
+                                M8RingControls(registration, result, busy) {
+                                    runCatching {
+                                        check(backgroundReadAvailable(this@RingHistoryActivity))
+                                        permissions.launch(M8_RING_PERMISSIONS)
+                                    }.onFailure { status = "Background ring access unavailable" }
+                                }
+                            },
                         ),
-                        autoControls = {
-                            M8RingControls(registration, result, busy) {
-                                runCatching {
-                                    check(backgroundReadAvailable(this@RingHistoryActivity))
-                                    permissions.launch(M8_RING_PERMISSIONS)
-                                }.onFailure { status = "Background ring access unavailable" }
-                            }
-                        },
                     )
                 }
             }
         }
+    }
+
+    private fun forgetRing() {
+        runCatching {
+            if (M8RingState(this).current() != null) m8StopRing(this)
+            registry.forget()
+            registration = null
+            result = null
+        }.onFailure { status = "Unable to confirm ring sync stopped; registration retained" }
     }
 
     private fun invalidatePreview() {
@@ -98,12 +102,14 @@ class RingHistoryActivity : ComponentActivity() {
         localClock: Boolean,
     ) {
         if (busy || registration == null) return
-        if (M8RingState(this).current() != null) {
-            status = "Stop automatic ring sync before manual review"
-            return
-        }
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-            status = "Native history requires Android 13 or newer"
+        val automatic = M8RingState(this).current() != null
+        if (automatic || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            status =
+                if (automatic) {
+                    "Stop automatic ring sync before manual review"
+                } else {
+                    "Native history requires Android 13 or newer"
+                }
             return
         }
         val selected = checkNotNull(registration)
@@ -122,22 +128,24 @@ class RingHistoryActivity : ComponentActivity() {
     }
 
     private fun applyHistory(confirmed: Boolean) {
-        val selected = registration ?: return
-        val snapshot = result?.takeIf { it.stepsComplete && it.pulseComplete } ?: return
+        val selected = registration
+        val snapshot = result?.takeIf { it.stepsComplete && it.pulseComplete }
+        if (selected == null || snapshot == null) return
         val preview = snapshot.day
         val state = M8RingState(this)
         if (state.current() != null) {
             status = "Stop automatic ring sync before manual import"
             return
         }
-        val key = "day_${preview.day.start.epochSecond}"
+        val dayId = "day_${preview.day.start.epochSecond}"
         runOperation("Checking Health Connect before import…") {
             check(registry.get() == selected)
-            val count = importRingDay(historyStore(), preview, selected.id, confirmed, Instant.now()) {
-                check(registry.get() == selected)
-                state.reserveManual(key)
-            }
-            state.confirm(key)
+            val count =
+                importRingDay(historyStore(), preview, selected.id, RingImportApproval(confirmed, Instant.now())) {
+                    check(registry.get() == selected)
+                    state.reserveManual(dayId)
+                }
+            state.confirm(dayId)
             result = null
             status = "$count records imported; metadata readback verified."
         }

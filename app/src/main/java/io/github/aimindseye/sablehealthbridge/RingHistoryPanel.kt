@@ -35,7 +35,6 @@ internal fun RingHistoryPanel(
     status: String,
     result: RingReadResult?,
     actions: RingHistoryActions,
-    autoControls: @Composable () -> Unit = {},
 ) {
     var days by remember { mutableIntStateOf(1) }
     var local by remember { mutableStateOf(true) }
@@ -71,7 +70,7 @@ internal fun RingHistoryPanel(
         TextButton(onClick = actions.onGrant, enabled = registered && !busy) { Text("Grant steps and pulse access") }
         Button(onClick = { actions.onRead(days, local) }, enabled = registered && !busy) { Text("Read selected day") }
         result?.let { RingHistoryReview(it, days, busy, actions.onImport) }
-        autoControls()
+        actions.autoControls()
         TextButton(onClick = { forgetting = true }, enabled = registered && !busy) { Text("Forget registration") }
         TextButton(onClick = actions.onBack) { Text("Back") }
     }

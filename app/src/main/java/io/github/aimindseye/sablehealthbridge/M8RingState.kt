@@ -37,59 +37,96 @@ internal class M8RingState(
             M8RingConsent(generation, registration, zone, prefs.getBoolean("local", true))
         }
 
-    fun enable(registration: RegisteredRing, zone: ZoneId, local: Boolean): M8RingConsent =
+    fun enable(
+        registration: RegisteredRing,
+        zone: ZoneId,
+        local: Boolean,
+    ): M8RingConsent =
         synchronized(m8RingLock) {
             check(current() == null)
             val consent = M8RingConsent(UUID.randomUUID().toString(), registration.id, zone.id, local)
             check(
-                prefs.edit().putString("generation", consent.generation).putString("registration", registration.id)
-                    .putString("zone", zone.id).putBoolean("local", local).putInt("cursor", 1)
-                    .putString("status", "Scheduled; no completed run yet").commit(),
+                prefs
+                    .edit()
+                    .putString("generation", consent.generation)
+                    .putString("registration", registration.id)
+                    .putString("zone", zone.id)
+                    .putBoolean("local", local)
+                    .putInt("cursor", 1)
+                    .putString("status", "Scheduled; no completed run yet")
+                    .commit(),
             )
             consent
         }
 
-    fun stop() = synchronized(m8RingLock) {
-        check(prefs.edit().remove("generation").putString("status", "Stopped").commit())
-    }
+    fun stop() =
+        synchronized(m8RingLock) {
+            check(
+                prefs
+                    .edit()
+                    .remove("generation")
+                    .putString("status", "Stopped")
+                    .commit(),
+            )
+        }
 
     fun cursor(): Int = prefs.getInt("cursor", 1).takeIf { it in 1..M8_RING_DAYS } ?: 1
 
     fun status(): String = prefs.getString("status", "Off").orEmpty()
 
-    fun report(consent: M8RingConsent, status: String, day: Int) = synchronized(m8RingLock) {
+    fun report(
+        consent: M8RingConsent,
+        status: String,
+        day: Int,
+    ) = synchronized(m8RingLock) {
         if (current() == consent) {
-            check(prefs.edit().putString("status", status).putInt("cursor", m8NextDay(day)).commit())
+            check(
+                prefs
+                    .edit()
+                    .putString("status", status)
+                    .putInt("cursor", m8NextDay(day))
+                    .commit(),
+            )
         }
     }
 
-    fun attempted(key: String): Boolean = synchronized(m8RingLock) {
-        val start = key.removePrefix("day_").toLong()
-        journal.all.keys.any { previous ->
-            check(previous.startsWith("day_"))
-            val previousStart = previous.removePrefix("day_").toLong()
-            start < previousStart + DAY_SECONDS && previousStart < start + DAY_SECONDS
+    fun attempted(key: String): Boolean =
+        synchronized(m8RingLock) {
+            val start = key.removePrefix("day_").toLong()
+            journal.all.keys.any { previous ->
+                check(previous.startsWith("day_"))
+                val previousStart = previous.removePrefix("day_").toLong()
+                start < previousStart + DAY_SECONDS && previousStart < start + DAY_SECONDS
+            }
         }
-    }
 
-    fun reserve(consent: M8RingConsent, key: String) = synchronized(m8RingLock) {
+    fun reserve(
+        consent: M8RingConsent,
+        key: String,
+    ) = synchronized(m8RingLock) {
         check(current() == consent)
-        reserveKey(key)
+        reserveM8Day(journal, key, attempted(key))
     }
 
-    fun reserveManual(key: String) = synchronized(m8RingLock) {
-        check(current() == null)
-        reserveKey(key)
-    }
+    fun reserveManual(key: String) =
+        synchronized(m8RingLock) {
+            check(current() == null)
+            reserveM8Day(journal, key, attempted(key))
+        }
 
-    private fun reserveKey(key: String) {
-        require(key.matches(Regex("day_-?[0-9]{1,12}")))
-        check(!attempted(key) && journal.all.size < MAX_ATTEMPTS)
-        check(journal.edit().putString(key, "RESERVED").commit())
-    }
+    fun confirm(key: String) =
+        synchronized(m8RingLock) {
+            check(journal.getString(key, null) == "RESERVED")
+            check(journal.edit().putString(key, "CONFIRMED").commit())
+        }
+}
 
-    fun confirm(key: String) = synchronized(m8RingLock) {
-        check(journal.getString(key, null) == "RESERVED")
-        check(journal.edit().putString(key, "CONFIRMED").commit())
-    }
+private fun reserveM8Day(
+    journal: SharedPreferences,
+    dayId: String,
+    attempted: Boolean,
+) {
+    require(dayId.matches(Regex("day_-?[0-9]{1,12}")))
+    check(!attempted && journal.all.size < MAX_ATTEMPTS)
+    check(journal.edit().putString(dayId, "RESERVED").commit())
 }

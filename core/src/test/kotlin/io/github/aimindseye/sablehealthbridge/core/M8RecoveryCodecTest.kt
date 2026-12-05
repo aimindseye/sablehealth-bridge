@@ -18,7 +18,8 @@ class M8RecoveryCodecTest {
         check(mergeM8RecoveryRow(ring, "CONFIRMED", "RESERVED") == "RESERVED")
         check(mergeM8RecoveryRow(ring, "CONFIRMED", "CONFIRMED") == "CONFIRMED")
         check(mergeM8RecoveryRow(cloud, "$fingerprint:CONFIRMED", "$fingerprint:RESERVED") == "$fingerprint:RESERVED")
-        check(runCatching { mergeM8RecoveryRow(cloud, "d".repeat(64) + ":CONFIRMED", "$fingerprint:RESERVED") }.isFailure)
+        val conflict = "d".repeat(64) + ":CONFIRMED"
+        check(runCatching { mergeM8RecoveryRow(cloud, conflict, "$fingerprint:RESERVED") }.isFailure)
     }
 
     @Test
@@ -39,7 +40,10 @@ class M8RecoveryCodecTest {
         check(!validM8RecoveryRow(ring, "bad"))
         check(runCatching { mergeM8RecoveryRow(ring, "bad", "RESERVED") }.isFailure)
         check(runCatching { encodeM8Recovery(mapOf("binding" to "secret")) }.isFailure)
-        val large = (0..2000).associate { "sleep:seen_sb-r1-" + it.toString(16).padStart(64, '0') to "UNRESOLVED_ATTEMPT" }
+        val large =
+            (0..2000).associate {
+                "sleep:seen_sb-r1-" + it.toString(16).padStart(64, '0') to "UNRESOLVED_ATTEMPT"
+            }
         check(runCatching { encodeM8Recovery(large) }.isFailure)
         val multi = large.entries.take(200).associate { it.toPair() }
         check(decodeM8Recovery(encodeM8Recovery(multi)) == multi)
