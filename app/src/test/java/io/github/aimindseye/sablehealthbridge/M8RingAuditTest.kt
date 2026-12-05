@@ -1,0 +1,87 @@
+package io.github.aimindseye.sablehealthbridge
+
+import androidx.health.connect.client.records.HeartRateRecord
+import androidx.health.connect.client.records.StepsRecord
+import androidx.health.connect.client.records.metadata.Device
+import androidx.health.connect.client.records.metadata.Metadata
+import io.github.aimindseye.sablehealthbridge.core.RingDay
+import io.github.aimindseye.sablehealthbridge.core.RingDayPreview
+import io.github.aimindseye.sablehealthbridge.core.RingPulseSlot
+import io.github.aimindseye.sablehealthbridge.core.RingStepSlot
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.time.LocalDate
+import java.time.ZoneOffset
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class M8RingAuditTest {
+    private val day = RingDay(LocalDate.of(2026, 12, 4), ZoneOffset.UTC)
+    private val expected =
+        ringRecords(
+            RingDayPreview(day, listOf(RingStepSlot(0, 100, 20)), listOf(RingPulseSlot(1, 72))),
+            "00000000-0000-0000-0000-000000000001",
+        )
+
+    @Test
+    fun comparisonStatusIsExplicit() {
+        check(m8AuditLines(null) == listOf("Health Connect comparison: Unverified"))
+        val lines = m8AuditLines(M8RingAudit(2, 1, 1, 3))
+        check(lines.contains("Exact unique COLMI records: 1/2"))
+        check(lines.contains("Duplicate candidates: 1"))
+        check(lines.any { it.contains("not import approval") })
+    }
+
+    @Test
+    fun matchesDoNotAuthorizeWritesOrHideDuplicates() {
+        check(compareM8RingAudit(expected, emptyList()) == M8RingAudit(2, 0, 0, 0))
+        check(compareM8RingAudit(expected, expected) == M8RingAudit(2, 2, 0, 2))
+        check(compareM8RingAudit(expected, expected + expected.first()) == M8RingAudit(2, 1, 1, 3))
+        val step = expected.first() as StepsRecord
+        val changed =
+            StepsRecord(
+                startTime = step.startTime,
+                startZoneOffset = step.startZoneOffset,
+                endTime = step.endTime,
+                endZoneOffset = step.endZoneOffset,
+                count = 101,
+                metadata = step.metadata,
+            )
+        val missing =
+            StepsRecord(
+                startTime = step.startTime,
+                startZoneOffset = step.startZoneOffset,
+                endTime = step.endTime,
+                endZoneOffset = step.endZoneOffset,
+                count = 100,
+                metadata = Metadata.manualEntry("r7-synthetic-missing-device", 1, null),
+            )
+        check(compareM8RingAudit(expected, listOf(changed, missing)) == M8RingAudit(2, 0, 0, 2))
+        val wrongDevice =
+            StepsRecord(
+                startTime = step.startTime,
+                startZoneOffset = step.startZoneOffset,
+                endTime = step.endTime,
+                endZoneOffset = step.endZoneOffset,
+                count = 100,
+                metadata =
+                    Metadata.autoRecorded(
+                        device = Device(manufacturer = "Other", model = "R02", type = Device.TYPE_RING),
+                    ),
+            )
+        check(compareM8RingAudit(expected, listOf(wrongDevice)) == M8RingAudit(2, 0, 0, 1))
+        val pulse = expected.last() as HeartRateRecord
+        val different =
+            HeartRateRecord(
+                startTime = pulse.startTime,
+                startZoneOffset = pulse.startZoneOffset,
+                endTime = pulse.endTime,
+                endZoneOffset = pulse.endZoneOffset,
+                samples = listOf(HeartRateRecord.Sample(day.start.plusSeconds(300), 73)),
+                metadata = pulse.metadata,
+            )
+        check(compareM8RingAudit(expected, listOf(different)) == M8RingAudit(2, 0, 0, 1))
+    }
+}
