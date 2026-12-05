@@ -60,7 +60,12 @@ assert 'gatt.writeDescriptor(descriptor, BluetoothGattDescriptor.ENABLE_NOTIFICA
 for forbidden in ('createBond(', 'setTime(', 'insertRecords(', 'deleteRecords(', 'updateRecords('):
     assert forbidden not in transport
 ring_import = (source / 'RingHistoryImport.kt').read_text()
-assert 'canImportRingDay(preview, now, store.overlaps(preview.day), confirmed)' in ring_import
+# M8 keeps the same consent/time/overlap gate in the approval-based overload.
+assert 'canImportRingDay(preview, approval.now, store.overlaps(preview.day), approval.confirmed)' in ring_import
+assert 'RingImportApproval(confirmed, now)' in ring_import
+assert ring_import.index('check(store.granted())') < ring_import.index('canImportRingDay(preview, approval.now')
+assert ring_import.index('canImportRingDay(preview, approval.now') < ring_import.index('beforeInsert()')
+assert ring_import.index('beforeInsert()') < ring_import.index('store.insert(records)')
 assert 'client.insertRecords(records).recordIdsList' in ring_import
 assert 'deleteRecords(' not in ring_import and 'updateRecords(' not in ring_import
 api = (source / 'SleepApi.kt').read_text()
@@ -85,7 +90,12 @@ engine = (source / 'AutomaticSyncEngine.kt').read_text()
 scheduler = (source / 'SyncScheduler.kt').read_text()
 journal = (source / 'SyncJournal.kt').read_text()
 assert 'insertAutomatically(session, decision)' in auto
+assert 'reserveAutomaticSleep(settings, ledger, consent, session)' in auto
 assert 'ledger.reserve(session)' in auto and 'guard(consent)' in auto
+reserve = auto.split('internal fun reserveAutomaticSleep(', 1)[1]
+assert 'synchronized(settingsLock)' in reserve
+assert reserve.index('if (!settings.isCurrent(consent)) throw SyncHalt(SyncStatus.PAUSED)') < reserve.index('ledger.reserve(session)')
+assert auto.index('guard(consent)', auto.index('health.insertAutomatically(session, decision)')) < auto.index('reserveAutomaticSleep(settings, ledger, consent, session)')
 assert 'silentAccess(ports.authorize())' in engine and 'consent.binding' in engine
 assert 'enqueueUniquePeriodicWork' in scheduler and 'enqueueUniqueWork' in scheduler
 assert 'SYNC_GENERATION to consent.generation' in scheduler
