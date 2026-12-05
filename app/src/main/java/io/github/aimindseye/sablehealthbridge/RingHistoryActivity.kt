@@ -6,6 +6,7 @@ import android.bluetooth.BluetoothManager
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.fillMaxSize
@@ -48,6 +49,7 @@ class RingHistoryActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         registration = registry.get()
         val prefs = BridgeUiPreferences(getSharedPreferences("sbr_ui", MODE_PRIVATE))
         setContent {
@@ -124,6 +126,7 @@ class RingHistoryActivity : ComponentActivity() {
             val day = RingDay(now.atZone(zone).toLocalDate().minusDays(daysAgo.toLong()), zone)
             val port = AndroidRingPort(this, adapter.getRemoteDevice(selected.address))
             val preview = m8RingReadLock.withLock { historyReader(port, day, now) }
+            status = "Reading Health Connect comparison…"
             result = preview.copy(audit = auditPreview(preview, selected.id))
             status = "History preview ready; nothing imported"
         }
@@ -132,8 +135,10 @@ class RingHistoryActivity : ComponentActivity() {
     private suspend fun auditPreview(
         preview: RingReadResult,
         registration: String,
-    ): M8RingAudit? {
-        if (!preview.stepsComplete || !preview.pulseComplete) return null
+    ): M8RingAudit {
+        if (!preview.stepsComplete || !preview.pulseComplete) {
+            return unavailableRingAudit(M8AuditStatus.NATIVE_PREVIEW_INCOMPLETE)
+        }
         return try {
             readM8RingAudit(
                 { HealthConnectClient.getOrCreate(this) },
@@ -143,7 +148,7 @@ class RingHistoryActivity : ComponentActivity() {
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
-            null
+            unavailableRingAudit(M8AuditStatus.PREPARATION_FAILED)
         }
     }
 

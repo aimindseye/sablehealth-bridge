@@ -26,22 +26,44 @@ internal data class M8RingAudit(
     val exactColmi: Int,
     val duplicateCandidates: Int,
     val overlapping: Int,
+    val status: M8AuditStatus = M8AuditStatus.COMPLETE,
 )
+
+internal enum class M8AuditStatus {
+    COMPLETE,
+    READ_PERMISSION_MISSING,
+    READ_PERMISSION_LOST,
+    PAGE_OVERSIZED,
+    PAGE_TOKEN_INVALID,
+    PAGE_LIMIT_REACHED,
+    TIMEOUT,
+    ACCESS_DENIED,
+    READ_FAILED,
+    NATIVE_PREVIEW_INCOMPLETE,
+    PREPARATION_FAILED,
+}
+
+private class M8AuditHaltException(
+    val reason: M8AuditStatus,
+) : Exception()
+
+internal fun unavailableRingAudit(reason: M8AuditStatus): M8RingAudit = M8RingAudit(0, 0, 0, 0, reason)
 
 internal suspend fun readM8RingAudit(
     clientProvider: () -> HealthConnectClient,
     day: RingDay,
     expected: List<Record>,
-): M8RingAudit? =
-    withTimeoutOrNull(AUDIT_TIMEOUT_MS) {
+    timeoutMs: Long = AUDIT_TIMEOUT_MS,
+): M8RingAudit =
+    withTimeoutOrNull(minOf(timeoutMs, AUDIT_TIMEOUT_MS)) {
         readM8RingAuditInternal(clientProvider, day, expected)
-    }
+    } ?: unavailableRingAudit(M8AuditStatus.TIMEOUT)
 
 private suspend fun readM8RingAuditInternal(
     clientProvider: () -> HealthConnectClient,
     day: RingDay,
     expected: List<Record>,
-): M8RingAudit? =
+): M8RingAudit =
     try {
         val client = clientProvider()
         val permissions =
@@ -56,15 +78,19 @@ private suspend fun readM8RingAuditInternal(
                 val records: List<Record> = steps
                 compareM8RingAudit(expected, records + pulse)
             } else {
-                null
+                unavailableRingAudit(M8AuditStatus.READ_PERMISSION_LOST)
             }
         } else {
-            null
+            unavailableRingAudit(M8AuditStatus.READ_PERMISSION_MISSING)
         }
     } catch (cancelled: CancellationException) {
         throw cancelled
+    } catch (halt: M8AuditHaltException) {
+        unavailableRingAudit(halt.reason)
+    } catch (_: SecurityException) {
+        unavailableRingAudit(M8AuditStatus.ACCESS_DENIED)
     } catch (_: Exception) {
-        null
+        unavailableRingAudit(M8AuditStatus.READ_FAILED)
     }
 
 private suspend fun <T : Record> readAuditRecords(
@@ -79,13 +105,17 @@ private suspend fun <T : Record> readAuditRecords(
     var cursor: String? = null
     repeat(PAGE_LIMIT) {
         val page = client.readRecords(ReadRecordsRequest(type, range, pageSize = PAGE_SIZE, pageToken = cursor))
-        check(page.records.size <= PAGE_SIZE)
+        validateAuditPageSize(page.records.size)
         found += page.records.filter { record -> interval(record).let { day.overlaps(it.first, it.second) } }
         val next = page.pageToken ?: return found
-        check(next.isNotBlank() && seen.add(next))
+        if (next.isBlank() || !seen.add(next)) throw M8AuditHaltException(M8AuditStatus.PAGE_TOKEN_INVALID)
         cursor = next
     }
-    error("Incomplete audit")
+    throw M8AuditHaltException(M8AuditStatus.PAGE_LIMIT_REACHED)
+}
+
+private fun validateAuditPageSize(size: Int) {
+    if (size > PAGE_SIZE) throw M8AuditHaltException(M8AuditStatus.PAGE_OVERSIZED)
 }
 
 internal fun compareM8RingAudit(

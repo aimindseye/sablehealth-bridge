@@ -75,9 +75,12 @@ private fun m8ParitySettings(parity: M8ParityRead?): List<String> =
 internal fun m8AuditLines(audit: M8RingAudit?): List<String> =
     if (audit == null) {
         listOf("Health Connect comparison: Unverified")
+    } else if (audit.status != M8AuditStatus.COMPLETE) {
+        listOf("Health Connect comparison: Unverified", "Audit status: ${audit.status.name}")
     } else {
         listOf(
             "Health Connect comparison: bounded read-only record review",
+            "Audit status: COMPLETE",
             "Exact unique COLMI records: ${audit.exactColmi}/${audit.expected}",
             "Duplicate candidates: ${audit.duplicateCandidates}",
             "Overlapping records (all visible writers): ${audit.overlapping}",
