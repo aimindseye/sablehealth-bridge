@@ -58,7 +58,11 @@ class M8RingControlFailureTest {
             )
         showControls(ports)
         compose.onNodeWithTag("m8-ring-confirm").performScrollTo().performClick()
-        compose.onNodeWithText("Enable automatic ring sync").performScrollTo().assertIsEnabled().performClick()
+        compose
+            .onNodeWithText("Enable automatic ring sync")
+            .performScrollTo()
+            .assertIsEnabled()
+            .performClick()
         compose.waitUntil(timeoutMillis = 5000) { stopped }
         compose.runOnIdle { check(state.current() == null) }
     }

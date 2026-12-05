@@ -66,7 +66,11 @@ class M8RingControlsTest {
             selected.value = RegisteredRing("02:00:00:00:00:08", UUID.randomUUID().toString())
             preview.value = fixture().copy(stepsComplete = false)
         }
-        compose.onNodeWithText("Grant background ring access").performScrollTo().assertIsEnabled().performClick()
+        compose
+            .onNodeWithText("Grant background ring access")
+            .performScrollTo()
+            .assertIsEnabled()
+            .performClick()
         compose.onNodeWithTag("m8-ring-confirm").performScrollTo().performClick()
         compose.onNodeWithText("Enable automatic ring sync").performScrollTo().assertIsNotEnabled()
         compose.runOnIdle { preview.value = fixture() }
@@ -75,7 +79,11 @@ class M8RingControlsTest {
         compose.runOnIdle { busy.value = true }
         compose.onNodeWithText("Enable automatic ring sync").performScrollTo().assertIsNotEnabled()
         compose.runOnIdle { busy.value = false }
-        compose.onNodeWithText("Enable automatic ring sync").performScrollTo().assertIsEnabled().performClick()
+        compose
+            .onNodeWithText("Enable automatic ring sync")
+            .performScrollTo()
+            .assertIsEnabled()
+            .performClick()
         compose.waitUntil(timeoutMillis = 5000) { schedules == 1 }
         compose.onNodeWithText("Stop automatic ring sync").performScrollTo().performClick()
         compose.runOnIdle {

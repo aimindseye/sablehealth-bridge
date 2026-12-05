@@ -41,7 +41,11 @@ class M8RingGuardTest {
         state.enable(registration, ZoneOffset.UTC, false)
         prefs.edit().remove("registration").commit()
         check(state.current() == null)
-        prefs.edit().putString("registration", registration.id).remove("zone").commit()
+        prefs
+            .edit()
+            .putString("registration", registration.id)
+            .remove("zone")
+            .commit()
         check(state.current() == null)
         state.stop()
         journal.edit().putString("unexpected", "RESERVED").commit()

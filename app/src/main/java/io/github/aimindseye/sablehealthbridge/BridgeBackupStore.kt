@@ -4,7 +4,10 @@ import android.content.Context
 
 private const val LEGACY_BACKUP_HISTORY_FIELDS = 5
 
-internal fun bridgeBackupStore(context: Context): LocalBackupStore = M8RecoveryBackupStore(bridgeConfigurationBackupStore(context), context)
+internal fun bridgeBackupStore(context: Context): LocalBackupStore {
+    val configuration = bridgeConfigurationBackupStore(context)
+    return M8RecoveryBackupStore(configuration, context)
+}
 
 private fun bridgeConfigurationBackupStore(context: Context): LocalBackupStore {
     val ui = context.getSharedPreferences("sbr_ui", Context.MODE_PRIVATE)

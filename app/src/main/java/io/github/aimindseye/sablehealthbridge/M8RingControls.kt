@@ -65,15 +65,7 @@ internal fun M8RingControls(
             onClick = grant,
             enabled = registration != null && !busy && !scheduling,
         ) { Text("Grant background ring access") }
-        Row {
-            Checkbox(
-                checked = confirmed,
-                onCheckedChange = { confirmed = it },
-                enabled = preview != null && !busy && !scheduling,
-                modifier = Modifier.testTag("m8-ring-confirm"),
-            )
-            Text("Verified day and clock; other ring writers paused")
-        }
+        M8RingConfirmation(confirmed, preview != null && !busy && !scheduling) { confirmed = it }
         val complete = preview?.stepsComplete == true && preview.pulseComplete
         val eligible = registration != null && complete && !busy && !scheduling && confirmed
         TextButton(onClick = {
@@ -96,5 +88,22 @@ internal fun M8RingControls(
                 }
             }
         }, enabled = eligible) { Text("Enable automatic ring sync") }
+    }
+}
+
+@Composable
+private fun M8RingConfirmation(
+    confirmed: Boolean,
+    enabled: Boolean,
+    onChange: (Boolean) -> Unit,
+) {
+    Row {
+        Checkbox(
+            checked = confirmed,
+            onCheckedChange = onChange,
+            enabled = enabled,
+            modifier = Modifier.testTag("m8-ring-confirm"),
+        )
+        Text("Verified day and clock; other ring writers paused")
     }
 }

@@ -43,8 +43,10 @@ class M8RingWorkerTest {
             check(state.cursor() == 1)
             shadowOf(context).denyPermissions(Manifest.permission.BLUETOOTH_CONNECT)
             val active =
-                TestListenableWorkerBuilder<M8RingWorker>(context, inputData = workDataOf("generation" to consent.generation))
-                    .build()
+                TestListenableWorkerBuilder<M8RingWorker>(
+                    context,
+                    inputData = workDataOf("generation" to consent.generation),
+                ).build()
             check(active.doWork() == ListenableWorker.Result.success())
             check(state.status().startsWith("Held:"))
             check(state.cursor() == 2)
@@ -127,7 +129,8 @@ class M8RingWorkerTest {
 
     private class Fixture(
         private val registration: RegisteredRing,
-    ) : M8RingPorts, RingHistoryStore {
+    ) : M8RingPorts,
+        RingHistoryStore {
         var complete = true
         var empty = false
         var conflict = false
