@@ -38,14 +38,14 @@ internal fun M8RingControls(
     val context = LocalContext.current
     val state = remember(context) { M8RingState(context) }
     var enabled by remember { mutableStateOf(state.current() != null) }
-    var status by remember { mutableStateOf(state.status()) }
+    var status by remember { mutableStateOf(m8RingDisplayStatus(context)) }
     val scope = rememberCoroutineScope()
     var scheduling by remember { mutableStateOf(false) }
     var confirmed by remember(preview) { mutableStateOf(false) }
     LaunchedEffect(state) {
         while (true) {
             enabled = state.current() != null
-            status = state.status()
+            status = m8RingDisplayStatus(context)
             delay(M8_REFRESH_MS)
         }
     }
@@ -57,7 +57,7 @@ internal fun M8RingControls(
             runCatching { ports.stop(context) }
                 .onSuccess {
                     enabled = false
-                    status = state.status()
+                    status = m8RingDisplayStatus(context)
                 }.onFailure { status = "Stop not confirmed" }
         }, enabled = !scheduling) { Text("Stop automatic ring sync") }
     } else {
@@ -76,7 +76,7 @@ internal fun M8RingControls(
                     val consent = state.enable(checkNotNull(registration), selected, selected != ZoneOffset.UTC)
                     ports.schedule(context, consent)
                     enabled = true
-                    status = state.status()
+                    status = m8RingDisplayStatus(context)
                 } catch (cancelled: CancellationException) {
                     runCatching { ports.stop(context) }
                     throw cancelled

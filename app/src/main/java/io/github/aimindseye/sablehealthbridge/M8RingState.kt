@@ -53,6 +53,8 @@ internal class M8RingState(
                     .putString("zone", zone.id)
                     .putBoolean("local", local)
                     .putInt("cursor", 1)
+                    .remove("last_attempt_ms")
+                    .remove("last_attempt_day")
                     .putString("status", "Scheduled; no completed run yet")
                     .commit(),
             )
@@ -65,6 +67,8 @@ internal class M8RingState(
                 prefs
                     .edit()
                     .remove("generation")
+                    .remove("last_attempt_ms")
+                    .remove("last_attempt_day")
                     .putString("status", "Stopped")
                     .commit(),
             )
@@ -84,6 +88,8 @@ internal class M8RingState(
                 prefs
                     .edit()
                     .putString("status", status)
+                    .putLong("last_attempt_ms", System.currentTimeMillis())
+                    .putInt("last_attempt_day", day)
                     .putInt("cursor", m8NextDay(day))
                     .commit(),
             )

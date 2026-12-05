@@ -33,7 +33,7 @@ class RingHistoryActivity : ComponentActivity() {
     private var status by mutableStateOf("Ready")
     private var busy by mutableStateOf(false)
     private var job: Job? = null
-    internal var historyReader: suspend (RingReadPort, RingDay, Instant) -> RingReadResult = ::readRingHistory
+    internal var historyReader: suspend (RingReadPort, RingDay, Instant) -> RingReadResult = ::readRingHistoryWithParity
     internal var historyStore: () -> RingHistoryStore = { AndroidRingHistoryStore(this) }
     private val permissions =
         registerForActivityResult(PermissionController.createRequestPermissionResultContract()) { granted ->

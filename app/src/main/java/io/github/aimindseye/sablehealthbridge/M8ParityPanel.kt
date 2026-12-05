@@ -1,0 +1,66 @@
+package io.github.aimindseye.sablehealthbridge
+
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+
+/** Raw protocol evidence only, never forwarded as Health Connect samples. */
+@Composable
+internal fun M8ParityPanel(
+    result: RingReadResult,
+    daysAgo: Int,
+) {
+    var expanded by remember(result, daysAgo) { mutableStateOf(false) }
+    TextButton(onClick = { expanded = !expanded }) {
+        Text(if (expanded) "Hide parity details" else "Show parity details")
+    }
+    if (expanded) {
+        m8ParityLines(result, daysAgo).forEach { Text(it) }
+    }
+}
+
+internal fun m8ParityLines(
+    result: RingReadResult,
+    daysAgo: Int,
+): List<String> =
+    buildList {
+        add("Read-only protocol evidence; not imported measurements")
+        addAll(m8ParitySettings(result.parity))
+        val sleep = result.sleep?.filter { it.daysAgo == daysAgo }
+        add("Sleep wire offsets (minutes relative to reported midnight):")
+        if (sleep.isNullOrEmpty()) add(if (sleep == null) "Unverified" else "No selected-day record")
+        sleep.orEmpty().forEach { night ->
+            add("Start ${night.startMinute}; end ${night.endMinute}")
+            add(night.phases.joinToString(" · ") { "${it.type}:${it.minutes}m" })
+        }
+        val oxygen = result.oxygen?.filter { it.daysAgo == daysAgo }
+        add("Oxygen hourly minimum–maximum ranges:")
+        if (oxygen.isNullOrEmpty()) add(if (oxygen == null) "Unverified" else "No selected-day ranges")
+        oxygen.orEmpty().sortedBy { it.hour }.forEach { add("Hour ${it.hour}: ${it.min}–${it.max}%") }
+    }
+
+private fun m8ParitySettings(parity: M8ParityRead?): List<String> =
+    buildList {
+        val settings = parity?.settings
+        add(
+            if (settings == null) {
+                "HR logging settings: Unverified"
+            } else {
+                "HR logging: ${if (settings.enabled) "On" else "Off"}; interval ${settings.minutes} min"
+            },
+        )
+        val hrv = parity?.hrv
+        add("HRV proxy: no verified date or RMSSD units")
+        if (hrv == null) {
+            add("Unverified")
+        } else {
+            add("Cadence: ${hrv.cadence?.toString() ?: "Unavailable"}; ${hrv.buckets.size} buckets")
+            hrv.buckets.chunked(8).forEach { page ->
+                add(page.joinToString(" · ") { "${it.slot}:${it.proxy}" })
+            }
+        }
+    }

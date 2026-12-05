@@ -70,6 +70,7 @@ internal fun RingHistoryPanel(
         TextButton(onClick = actions.onGrant, enabled = registered && !busy) { Text("Grant steps and pulse access") }
         Button(onClick = { actions.onRead(days, local) }, enabled = registered && !busy) { Text("Read selected day") }
         result?.let { RingHistoryReview(it, days, busy, actions.onImport) }
+        result?.let { M8ParityPanel(it, days) }
         actions.autoControls()
         TextButton(onClick = { forgetting = true }, enabled = registered && !busy) { Text("Forget registration") }
         TextButton(onClick = actions.onBack) { Text("Back") }
