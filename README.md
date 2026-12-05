@@ -1,6 +1,10 @@
-# Sable Health Bridge — D1 candidate
+# Sable Health Bridge
 
-**Current baseline:** R13 merged and owner accepted with live held-record reason NOT_OBSERVED; unattended Q25 synchronization accepted. D1 changes presentation for primary Titan 2, not synchronization. See [D1 acceptance](docs/D1_TITAN2_ACCEPTANCE.md). Historical implementation and qualification text below is retained for traceability; no public distribution approval.
+**Current baseline (2026-12-05):** 0.7.0-m7 (vc18), M7 closed, PR #27 merged. Titan 2 is the primary physical device; personal-use qualification only, not public distribution approval.
+
+**Development tracking:** [Approved M8–M14 roadmap](https://github.com/aimindseye/sablehealth/blob/main/docs/sable-health/DELIVERY_ROADMAP_AND_ACCEPTANCE.md) · [M8 Gadgetbridge replacement and reset acceptance checklist](docs/M8_GADGETBRIDGE_AND_RESET_ACCEPTANCE.md). M8 is approved for development, not implemented. Essential local data backup/restore in both apps and post-reset recovery are required before M9; wearable registration and authorization are repeated after reset.
+
+The remaining README sections retain earlier implementation/build context for traceability, not current capability or release status; the active roadmap and exact candidate evidence take precedence.
 
 **Implementation accepted for owner integration; unattended-device acceptance pending. Not qualified for public distribution.** Native Android sleep-only Bridge for Google Health / Fitbit Air to Health Connect. Sable Health remains a read-only consumer. See [R11.4 implementation acceptance](docs/R114_IMPLEMENTATION_ACCEPTANCE_2026-11-26.md) and [open device follow-up #10](https://github.com/aimindseye/sablehealth-bridge/issues/10).
 
