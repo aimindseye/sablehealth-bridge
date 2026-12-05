@@ -50,6 +50,7 @@ internal suspend fun importRingDay(
     registration: String,
     confirmed: Boolean,
     now: Instant,
+    beforeInsert: suspend () -> Unit = {},
 ): Int =
     ringImportLock.withLock {
         check(store.granted())
@@ -58,6 +59,7 @@ internal suspend fun importRingDay(
         }
         val records = ringRecords(preview, registration)
         check(records.isNotEmpty() && store.granted())
+        beforeInsert()
         store.insert(records)
         records.size
     }

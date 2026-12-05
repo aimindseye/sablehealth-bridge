@@ -20,6 +20,7 @@ import io.github.aimindseye.sablehealthbridge.core.RingDay
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -65,12 +66,21 @@ class RingHistoryActivity : ComponentActivity() {
                             },
                             onImport = ::applyHistory,
                             onForget = {
+                                if (M8RingState(this@RingHistoryActivity).current() != null) m8StopRing(this@RingHistoryActivity)
                                 registry.forget()
                                 registration = null
                                 result = null
                             },
                             onBack = ::finish,
                         ),
+                        autoControls = {
+                            M8RingControls(registration, result, busy) {
+                                runCatching {
+                                    check(backgroundReadAvailable(this@RingHistoryActivity))
+                                    permissions.launch(M8_RING_PERMISSIONS)
+                                }.onFailure { status = "Background ring access unavailable" }
+                            }
+                        },
                     )
                 }
             }
@@ -88,6 +98,10 @@ class RingHistoryActivity : ComponentActivity() {
         localClock: Boolean,
     ) {
         if (busy || registration == null) return
+        if (M8RingState(this).current() != null) {
+            status = "Stop automatic ring sync before manual review"
+            return
+        }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
             status = "Native history requires Android 13 or newer"
             return
@@ -102,7 +116,7 @@ class RingHistoryActivity : ComponentActivity() {
             val now = Instant.now()
             val day = RingDay(now.atZone(zone).toLocalDate().minusDays(daysAgo.toLong()), zone)
             val port = AndroidRingPort(this, adapter.getRemoteDevice(selected.address))
-            result = historyReader(port, day, now)
+            result = m8RingReadLock.withLock { historyReader(port, day, now) }
             status = "History preview ready; nothing imported"
         }
     }
@@ -111,9 +125,19 @@ class RingHistoryActivity : ComponentActivity() {
         val selected = registration ?: return
         val snapshot = result?.takeIf { it.stepsComplete && it.pulseComplete } ?: return
         val preview = snapshot.day
+        val state = M8RingState(this)
+        if (state.current() != null) {
+            status = "Stop automatic ring sync before manual import"
+            return
+        }
+        val key = "day_${preview.day.start.epochSecond}"
         runOperation("Checking Health Connect before import…") {
             check(registry.get() == selected)
-            val count = importRingDay(historyStore(), preview, selected.id, confirmed, Instant.now())
+            val count = importRingDay(historyStore(), preview, selected.id, confirmed, Instant.now()) {
+                check(registry.get() == selected)
+                state.reserveManual(key)
+            }
+            state.confirm(key)
             result = null
             status = "$count records imported; metadata readback verified."
         }

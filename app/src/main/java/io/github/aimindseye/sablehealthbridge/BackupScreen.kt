@@ -78,7 +78,7 @@ internal fun BackupScreen(
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Text("Backup & restore", style = MaterialTheme.typography.titleLarge)
-            Text("Encrypted settings only. No health records, account credentials or permissions.")
+            Text("Encrypted settings and write-safety history. Stop all sync first. Health Connect, credentials and registration are separate.")
             BackupPasswordFields(session)
             BackupAction("Create encrypted backup", session.canSave) { save.launch(fileName) }
             BackupAction("Open encrypted backup", session.canOpen) { open.launch(arrayOf("*/*")) }
@@ -101,7 +101,7 @@ private fun BackupRestoreDialog(
         AlertDialog(
             onDismissRequest = { session.pending = null },
             title = { Text("Restore ${category.title}?") },
-            text = { Text("Replace this category only, including defaults for absent settings. ${category.note}") },
+            text = { Text("Restore this category. ${category.note}") },
             confirmButton = {
                 TextButton(onClick = { restore(category) }) { Text("Restore") }
             },
@@ -137,7 +137,7 @@ private fun BackupPasswordFields(session: BackupSession) {
 @Composable
 private fun BackupCategories(session: BackupSession) {
     if (session.preview != null) {
-        session.categories.forEach { category ->
+        session.categories.filter { session.preview?.containsKey(it.id + "/") == true }.forEach { category ->
             BackupAction("Restore ${category.title}", !session.busy) { session.pending = category }
             Text(category.note, style = MaterialTheme.typography.bodySmall)
         }

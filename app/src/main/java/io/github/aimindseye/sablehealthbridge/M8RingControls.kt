@@ -1,0 +1,83 @@
+package io.github.aimindseye.sablehealthbridge
+
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import java.time.ZoneOffset
+
+private const val M8_REFRESH_MS = 2000L
+
+@Composable
+internal fun M8RingControls(
+    registration: RegisteredRing?,
+    preview: RingReadResult?,
+    busy: Boolean,
+    grant: () -> Unit,
+) {
+    val context = LocalContext.current
+    val state = remember(context) { M8RingState(context) }
+    var enabled by remember { mutableStateOf(state.current() != null) }
+    var status by remember { mutableStateOf(state.status()) }
+    val scope = rememberCoroutineScope()
+    var scheduling by remember { mutableStateOf(false) }
+    var confirmed by remember(preview) { mutableStateOf(false) }
+    LaunchedEffect(state) {
+        while (true) {
+            enabled = state.current() != null
+            status = state.status()
+            delay(M8_REFRESH_MS)
+        }
+    }
+    Text("Automatic native steps & pulse", modifier = Modifier.testTag("m8-ring-automatic"))
+    Text(status, modifier = Modifier.testTag("m8-ring-status"))
+    Text("One completed day per hourly job; overlap and uncertain writes are held. Sleep/oxygen remain previews.")
+    if (enabled) {
+        TextButton(onClick = {
+            runCatching { m8StopRing(context) }.onSuccess {
+                enabled = false
+                status = state.status()
+            }.onFailure { status = "Stop not confirmed" }
+        }, enabled = !scheduling) { Text("Stop automatic ring sync") }
+    } else {
+        TextButton(onClick = grant, enabled = registration != null && !busy && !scheduling) { Text("Grant background ring access") }
+        Row {
+            Checkbox(checked = confirmed, onCheckedChange = { confirmed = it }, enabled = preview != null && !busy && !scheduling)
+            Text("Verified day and clock; other ring writers paused")
+        }
+        val eligible = registration != null && preview?.stepsComplete == true && preview.pulseComplete && !busy && !scheduling && confirmed
+        TextButton(onClick = {
+            scheduling = true
+            scope.launch {
+                try {
+                    val selected = checkNotNull(preview).day.day.zone
+                    val consent = state.enable(checkNotNull(registration), selected, selected != ZoneOffset.UTC)
+                    m8ScheduleRing(context, consent)
+                    enabled = true
+                    status = state.status()
+                } catch (cancelled: CancellationException) {
+                    runCatching { m8StopRing(context) }
+                    throw cancelled
+                } catch (_: Exception) {
+                    runCatching { m8StopRing(context) }
+                    status = "Scheduling not confirmed"
+                } finally {
+                    scheduling = false
+                }
+            }
+        }, enabled = eligible) { Text("Enable automatic ring sync") }
+    }
+}

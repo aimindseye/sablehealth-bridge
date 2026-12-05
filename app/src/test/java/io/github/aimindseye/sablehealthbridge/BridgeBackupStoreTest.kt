@@ -19,7 +19,10 @@ class BridgeBackupStoreTest {
         val prefs = syncPreferences(context)
         seedSettings(ui, prefs)
         val store = bridgeBackupStore(context)
+        check(runCatching { store.snapshot() }.isFailure)
+        prefs.edit().remove("generation").commit()
         val data = store.snapshot()
+        prefs.edit().putString("generation", "old-generation").commit()
         check(
             data.keys ==
                 setOf(
@@ -31,6 +34,7 @@ class BridgeBackupStoreTest {
                     "sync/minutes",
                     "history/",
                     "history/history",
+                    "recovery/",
                 ),
         )
         check(runCatching { store.restore("sync", data) }.isFailure)

@@ -121,7 +121,10 @@ private class AndroidAutomaticSyncPorts(
         try {
             health.insertAutomatically(session, decision) {
                 guard(consent)
-                ledger.reserve(session)
+                synchronized(settingsLock) {
+                    if (!settings.isCurrent(consent)) throw SyncHalt(SyncStatus.PAUSED)
+                    ledger.reserve(session)
+                }
                 guard(consent)
             }
         } catch (cancelled: CancellationException) {
