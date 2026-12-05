@@ -15,31 +15,39 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      - name: Classify change scope
+        id: scope
+        run: python3 -B tools/ci_change_scope.py
       - uses: actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9
+        if: steps.scope.outputs.full != 'false'
         with:
           distribution: temurin
           java-version: '21'
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
+        if: steps.scope.outputs.full != 'false'
         with:
           gradle-version: '9.4.1'
           cache-disabled: true
       - name: SDK and build tools
+        if: steps.scope.outputs.full != 'false'
         run: |
           sdkmanager="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)"
           test -n "$sdkmanager"
           "$sdkmanager" 'platforms;android-37.0' 'build-tools;36.0.0'
       - name: Build and measure
+        if: steps.scope.outputs.full != 'false'
         run: |
           python3 tools/check-contract.py
           python3 -B -m unittest discover -s tests -v
           python3 -B tools/ci_gradle_retry.py
           python3 tools/check-coverage.py
       - name: Differential coverage for pull requests
-        if: github.event_name == 'pull_request'
+        if: (github.event_name == 'pull_request') && steps.scope.outputs.full != 'false'
         env:
           COVERAGE_BASE: ${{ github.event.pull_request.base.sha }}
         run: python3 tools/check_new_code_coverage.py --base "$COVERAGE_BASE"
       - name: Collect resolved dependencies and unsigned APK manifest evidence
+        if: steps.scope.outputs.full != 'false'
         run: |
           mkdir -p build/r11-evidence
           gradle --no-daemon --console=plain :app:dependencies --configuration releaseRuntimeClasspath > build/r11-evidence/release-dependencies.txt
@@ -52,7 +60,7 @@ jobs:
           sha256sum "$apk" > build/r11-evidence/APK_SHA256.txt
           git rev-parse HEAD > build/r11-evidence/SOURCE_COMMIT.txt
       - name: Collect actual ktlint formatter patch on failure
-        if: failure()
+        if: (failure()) && steps.scope.outputs.full != 'false'
         run: |
           if find app/build/reports/ktlint core/build/reports/ktlint -name '*.txt' -size +0c -print 2>/dev/null | grep -q .; then
             mkdir -p build/r11-evidence
@@ -63,7 +71,7 @@ jobs:
             exit "$status"
           fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: always()
+        if: (always()) && steps.scope.outputs.full != 'false'
         with:
           name: sbr1-reports
           path: |
