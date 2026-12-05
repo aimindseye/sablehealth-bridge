@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.lifecycleScope
 import io.github.aimindseye.sablehealthbridge.core.RingDay
@@ -122,8 +123,27 @@ class RingHistoryActivity : ComponentActivity() {
             val now = Instant.now()
             val day = RingDay(now.atZone(zone).toLocalDate().minusDays(daysAgo.toLong()), zone)
             val port = AndroidRingPort(this, adapter.getRemoteDevice(selected.address))
-            result = m8RingReadLock.withLock { historyReader(port, day, now) }
+            val preview = m8RingReadLock.withLock { historyReader(port, day, now) }
+            result = preview.copy(audit = auditPreview(preview, selected.id))
             status = "History preview ready; nothing imported"
+        }
+    }
+
+    private suspend fun auditPreview(
+        preview: RingReadResult,
+        registration: String,
+    ): M8RingAudit? {
+        if (!preview.stepsComplete || !preview.pulseComplete) return null
+        return try {
+            readM8RingAudit(
+                { HealthConnectClient.getOrCreate(this) },
+                preview.day.day,
+                ringRecords(preview.day, registration),
+            )
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
         }
     }
 

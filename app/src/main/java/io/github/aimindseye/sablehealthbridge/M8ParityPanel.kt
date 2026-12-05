@@ -7,6 +7,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import io.github.aimindseye.sablehealthbridge.core.assessRingOxygen
+import io.github.aimindseye.sablehealthbridge.core.assessRingSleep
 
 private const val HRV_BUCKETS_PER_LINE = 8
 
@@ -32,6 +34,9 @@ internal fun m8ParityLines(
     buildList {
         add("Read-only protocol evidence; not imported measurements")
         addAll(m8ParitySettings(result.parity))
+        add("Sleep structure: ${assessRingSleep(result.sleep, daysAgo).name}")
+        add("Oxygen structure: ${assessRingOxygen(result.oxygen, daysAgo).name}")
+        addAll(m8AuditLines(result.audit))
         val sleep = result.sleep?.filter { it.daysAgo == daysAgo }
         add("Sleep wire offsets (minutes relative to reported midnight):")
         if (sleep.isNullOrEmpty()) add(if (sleep == null) "Unverified" else "No selected-day record")
@@ -65,4 +70,17 @@ private fun m8ParitySettings(parity: M8ParityRead?): List<String> =
                 add(page.joinToString(" · ") { "${it.slot}:${it.proxy}" })
             }
         }
+    }
+
+internal fun m8AuditLines(audit: M8RingAudit?): List<String> =
+    if (audit == null) {
+        listOf("Health Connect comparison: Unverified")
+    } else {
+        listOf(
+            "Health Connect comparison: bounded read-only record review",
+            "Exact unique COLMI records: ${audit.exactColmi}/${audit.expected}",
+            "Duplicate candidates: ${audit.duplicateCandidates}",
+            "Overlapping records (all visible writers): ${audit.overlapping}",
+            "Record shape comparison only; not import approval or proof of writer identity",
+        )
     }
