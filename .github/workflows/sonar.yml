@@ -17,29 +17,37 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Classify change scope
+        id: scope
+        run: python3 -B tools/ci_change_scope.py
       - uses: actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9
+        if: steps.scope.outputs.full != 'false'
         with:
           distribution: temurin
           java-version: '21'
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
+        if: steps.scope.outputs.full != 'false'
         with:
           gradle-version: '9.4.1'
           cache-disabled: true
       - name: Confirm SonarCloud configuration
+        if: steps.scope.outputs.full != 'false'
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         run: test -n "$SONAR_TOKEN"
-      - run: |
+      - if: steps.scope.outputs.full != 'false'
+        run: |
           sdkmanager="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)"
           "$sdkmanager" 'platforms;android-37.0' 'build-tools;36.0.0'
           python3 -B tools/ci_gradle_retry.py --sonar
           python3 tools/check-coverage.py
       - name: Differential coverage for pull requests
-        if: github.event_name == 'pull_request'
+        if: (github.event_name == 'pull_request') && steps.scope.outputs.full != 'false'
         env:
           COVERAGE_BASE: ${{ github.event.pull_request.base.sha }}
         run: python3 tools/check_new_code_coverage.py --base "$COVERAGE_BASE"
       - name: Measure Python helper tests
+        if: steps.scope.outputs.full != 'false'
         run: |
           python3 -m venv "$RUNNER_TEMP/sbr1-coverage"
           "$RUNNER_TEMP/sbr1-coverage/bin/python" -m pip install --disable-pip-version-check coverage==7.13.3
@@ -47,12 +55,14 @@ jobs:
           mkdir -p build
           "$RUNNER_TEMP/sbr1-coverage/bin/python" -m coverage xml -o build/python-coverage.xml
       - name: Verify generated analysis inputs
+        if: steps.scope.outputs.full != 'false'
         run: |
           test -s "$GITHUB_WORKSPACE/core/build/reports/jacoco/test/jacocoTestReport.xml"
           test -s "$GITHUB_WORKSPACE/app/build/reports/coverage/test/debug/report.xml"
           test -s "$GITHUB_WORKSPACE/app/build/reports/lint-results-debug.xml"
           test -s "$GITHUB_WORKSPACE/build/python-coverage.xml"
       - uses: SonarSource/sonarqube-scan-action@e805d875275f728fac1885b413934be6d7c63f65
+        if: steps.scope.outputs.full != 'false'
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         with:
