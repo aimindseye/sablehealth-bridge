@@ -8,6 +8,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 
+private const val HRV_BUCKETS_PER_LINE = 8
+
 /** Raw protocol evidence only, never forwarded as Health Connect samples. */
 @Composable
 internal fun M8ParityPanel(
@@ -59,7 +61,7 @@ private fun m8ParitySettings(parity: M8ParityRead?): List<String> =
             add("Unverified")
         } else {
             add("Cadence: ${hrv.cadence?.toString() ?: "Unavailable"}; ${hrv.buckets.size} buckets")
-            hrv.buckets.chunked(8).forEach { page ->
+            hrv.buckets.chunked(HRV_BUCKETS_PER_LINE).forEach { page ->
                 add(page.joinToString(" · ") { "${it.slot}:${it.proxy}" })
             }
         }

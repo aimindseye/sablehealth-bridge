@@ -85,7 +85,10 @@ class M8ParityReadTest {
         check(lines.contains("0:40") && lines.any { it.contains("no verified date or RMSSD") })
         val empty = m8ParityLines(populated.copy(sleep = emptyList(), oxygen = emptyList()), 1)
         check(empty.contains("No selected-day record") && empty.contains("No selected-day ranges"))
-        val disabled = populated.copy(parity = M8ParityRead(RingHrSettings(false, 60), RingHrvPreview(null, emptyList())))
+        val disabled =
+            populated.copy(
+                parity = M8ParityRead(RingHrSettings(false, 60), RingHrvPreview(null, emptyList())),
+            )
         check(m8ParityLines(disabled, 1).any { it.contains("HR logging: Off") })
     }
 
