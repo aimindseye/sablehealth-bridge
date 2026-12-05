@@ -158,6 +158,48 @@ class RingHealthStoreTest {
             check(runCatching { store.insert(records) }.isFailure)
         }
 
+    @Test
+    fun independentAuditReadsBothTypesAndRejectsIncompletePages() =
+        runBlocking {
+            val steps = records.filterIsInstance<StepsRecord>()
+            val pulse = records.filterIsInstance<HeartRateRecord>()
+            fixture.pages = { request ->
+                if (request.recordType == StepsRecord::class) {
+                    if (request.pageToken == null) {
+                        ReadRecordsResponse(steps, "next")
+                    } else {
+                        ReadRecordsResponse(steps, null)
+                    }
+                } else {
+                    ReadRecordsResponse(pulse, null)
+                }
+            }
+            check(readM8RingAudit({ fixture.client }, day, records) == M8RingAudit(2, 1, 1, 3))
+            fixture.granted = emptySet()
+            check(readM8RingAudit({ fixture.client }, day, records) == null)
+            fixture.granted = RING_HISTORY_PERMISSIONS
+            fixture.pages = {
+                fixture.granted = emptySet()
+                ReadRecordsResponse(emptyList<Record>(), null)
+            }
+            check(readM8RingAudit({ fixture.client }, day, records) == null)
+            fixture.granted = RING_HISTORY_PERMISSIONS
+            fixture.pages = { ReadRecordsResponse(emptyList<Record>(), "repeat") }
+            check(readM8RingAudit({ fixture.client }, day, records) == null)
+            fixture.pages = { ReadRecordsResponse(List(101) { records.first() }, null) }
+            check(readM8RingAudit({ fixture.client }, day, records) == null)
+            var cursor = 0
+            fixture.pages = { ReadRecordsResponse(emptyList<Record>(), (++cursor).toString()) }
+            check(readM8RingAudit({ fixture.client }, day, records) == null && cursor == 30)
+            check(readM8RingAudit({ error("Unavailable") }, day, records) == null)
+            val cancelled =
+                runCatching {
+                    readM8RingAudit({ throw kotlinx.coroutines.CancellationException() }, day, records)
+                }.exceptionOrNull()
+            check(cancelled is kotlinx.coroutines.CancellationException)
+            check(fixture.inserts == 0)
+        }
+
     private class StoreFixture {
         var available = true
         var granted = RING_HISTORY_PERMISSIONS
