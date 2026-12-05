@@ -49,6 +49,8 @@ internal fun RingHistoryPanel(
     ) {
         Text("COLMI R02 · Native history", style = MaterialTheme.typography.titleLarge)
         Text(status, style = MaterialTheme.typography.bodySmall)
+        result?.readId?.let { Text("Read completion: $it", style = MaterialTheme.typography.bodySmall) }
+        result?.let { Text("Repeat assessment: ${it.repeatAssessment.name}", style = MaterialTheme.typography.bodySmall) }
         Text(if (registered) "Registered ring" else "Find and register your ring in Devices first")
         Text(
             "Pause Gadgetbridge before reading. No ring settings are changed.",

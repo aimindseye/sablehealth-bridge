@@ -19,6 +19,7 @@ import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.lifecycleScope
 import io.github.aimindseye.sablehealthbridge.core.RingDay
+import io.github.aimindseye.sablehealthbridge.core.assessRingRepeat
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -26,6 +27,7 @@ import kotlinx.coroutines.sync.withLock
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
+import java.util.UUID
 
 /** Foreground only; never starts Bluetooth or writes Health Connect on launch. */
 class RingHistoryActivity : ComponentActivity() {
@@ -116,6 +118,7 @@ class RingHistoryActivity : ComponentActivity() {
             return
         }
         val selected = checkNotNull(registration)
+        val prior = result
         result = null
         runOperation("Reading ring history…") {
             check(checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED)
@@ -127,7 +130,14 @@ class RingHistoryActivity : ComponentActivity() {
             val port = AndroidRingPort(this, adapter.getRemoteDevice(selected.address))
             val preview = m8RingReadLock.withLock { historyReader(port, day, now) }
             status = "Reading Health Connect comparison…"
-            result = preview.copy(audit = auditPreview(preview, selected.id))
+            val bothComplete =
+                prior?.stepsComplete == true && prior.pulseComplete && preview.stepsComplete && preview.pulseComplete
+            result =
+                preview.copy(
+                    audit = auditPreview(preview, selected.id),
+                    readId = UUID.randomUUID().toString(),
+                    repeatAssessment = assessRingRepeat(prior?.day, preview.day, bothComplete),
+                )
             status = "History preview ready; nothing imported"
         }
     }
