@@ -42,6 +42,7 @@ internal data class RingReadResult(
     val stepsComplete: Boolean = true,
     val pulseComplete: Boolean = true,
     val parity: M8ParityRead? = null,
+    val audit: M8RingAudit? = null,
 )
 
 internal suspend fun readRingHistory(
