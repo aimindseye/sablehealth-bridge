@@ -26,6 +26,7 @@ internal class BackupFiles(
             }
         requireNotNull(resolver.openOutputStream(uri, "wt")).use { it.write(encrypted) }
         check(read(uri).contentEquals(encrypted))
+        check(inspect(uri, password) == values)
     }
 
     fun inspect(

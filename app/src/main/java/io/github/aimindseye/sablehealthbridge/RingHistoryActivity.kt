@@ -6,6 +6,7 @@ import android.bluetooth.BluetoothManager
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,12 +15,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.lifecycleScope
 import io.github.aimindseye.sablehealthbridge.core.RingDay
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -32,7 +35,7 @@ class RingHistoryActivity : ComponentActivity() {
     private var status by mutableStateOf("Ready")
     private var busy by mutableStateOf(false)
     private var job: Job? = null
-    internal var historyReader: suspend (RingReadPort, RingDay, Instant) -> RingReadResult = ::readRingHistory
+    internal var historyReader: suspend (RingReadPort, RingDay, Instant) -> RingReadResult = ::readRingHistoryWithParity
     internal var historyStore: () -> RingHistoryStore = { AndroidRingHistoryStore(this) }
     private val permissions =
         registerForActivityResult(PermissionController.createRequestPermissionResultContract()) { granted ->
@@ -46,6 +49,7 @@ class RingHistoryActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         registration = registry.get()
         val prefs = BridgeUiPreferences(getSharedPreferences("sbr_ui", MODE_PRIVATE))
         setContent {
@@ -64,17 +68,30 @@ class RingHistoryActivity : ComponentActivity() {
                                     .onFailure { status = "Health Connect access unavailable" }
                             },
                             onImport = ::applyHistory,
-                            onForget = {
-                                registry.forget()
-                                registration = null
-                                result = null
-                            },
+                            onForget = ::forgetRing,
                             onBack = ::finish,
+                            autoControls = {
+                                M8RingControls(registration, result, busy) {
+                                    runCatching {
+                                        check(backgroundReadAvailable(this@RingHistoryActivity))
+                                        permissions.launch(M8_RING_PERMISSIONS)
+                                    }.onFailure { status = "Background ring access unavailable" }
+                                }
+                            },
                         ),
                     )
                 }
             }
         }
+    }
+
+    private fun forgetRing() {
+        runCatching {
+            if (M8RingState(this).current() != null) m8StopRing(this)
+            registry.forget()
+            registration = null
+            result = null
+        }.onFailure { status = "Unable to confirm ring sync stopped; registration retained" }
     }
 
     private fun invalidatePreview() {
@@ -88,8 +105,14 @@ class RingHistoryActivity : ComponentActivity() {
         localClock: Boolean,
     ) {
         if (busy || registration == null) return
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-            status = "Native history requires Android 13 or newer"
+        val automatic = M8RingState(this).current() != null
+        if (automatic || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            status =
+                if (automatic) {
+                    "Stop automatic ring sync before manual review"
+                } else {
+                    "Native history requires Android 13 or newer"
+                }
             return
         }
         val selected = checkNotNull(registration)
@@ -102,18 +125,52 @@ class RingHistoryActivity : ComponentActivity() {
             val now = Instant.now()
             val day = RingDay(now.atZone(zone).toLocalDate().minusDays(daysAgo.toLong()), zone)
             val port = AndroidRingPort(this, adapter.getRemoteDevice(selected.address))
-            result = historyReader(port, day, now)
+            val preview = m8RingReadLock.withLock { historyReader(port, day, now) }
+            status = "Reading Health Connect comparison…"
+            result = preview.copy(audit = auditPreview(preview, selected.id))
             status = "History preview ready; nothing imported"
         }
     }
 
+    private suspend fun auditPreview(
+        preview: RingReadResult,
+        registration: String,
+    ): M8RingAudit {
+        if (!preview.stepsComplete || !preview.pulseComplete) {
+            return unavailableRingAudit(M8AuditStatus.NATIVE_PREVIEW_INCOMPLETE)
+        }
+        return try {
+            readM8RingAudit(
+                { HealthConnectClient.getOrCreate(this) },
+                preview.day.day,
+                ringRecords(preview.day, registration),
+            )
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            unavailableRingAudit(M8AuditStatus.PREPARATION_FAILED)
+        }
+    }
+
     private fun applyHistory(confirmed: Boolean) {
-        val selected = registration ?: return
-        val snapshot = result?.takeIf { it.stepsComplete && it.pulseComplete } ?: return
+        val selected = registration
+        val snapshot = result?.takeIf { it.stepsComplete && it.pulseComplete }
+        if (selected == null || snapshot == null) return
         val preview = snapshot.day
+        val state = M8RingState(this)
+        if (state.current() != null) {
+            status = "Stop automatic ring sync before manual import"
+            return
+        }
+        val dayId = "day_${preview.day.start.epochSecond}"
         runOperation("Checking Health Connect before import…") {
             check(registry.get() == selected)
-            val count = importRingDay(historyStore(), preview, selected.id, confirmed, Instant.now())
+            val count =
+                importRingDay(historyStore(), preview, selected.id, RingImportApproval(confirmed, Instant.now())) {
+                    check(registry.get() == selected)
+                    state.reserveManual(dayId)
+                }
+            state.confirm(dayId)
             result = null
             status = "$count records imported; metadata readback verified."
         }

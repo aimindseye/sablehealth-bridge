@@ -44,20 +44,34 @@ internal interface RingHistoryStore {
 private val ringImportLock = Mutex()
 
 /** Explicit, insert-only. On uncertain write the UI instructs review; never retry automatically. */
+internal data class RingImportApproval(
+    val confirmed: Boolean,
+    val now: Instant,
+)
+
 internal suspend fun importRingDay(
     store: RingHistoryStore,
     preview: RingDayPreview,
     registration: String,
     confirmed: Boolean,
     now: Instant,
+): Int = importRingDay(store, preview, registration, RingImportApproval(confirmed, now))
+
+internal suspend fun importRingDay(
+    store: RingHistoryStore,
+    preview: RingDayPreview,
+    registration: String,
+    approval: RingImportApproval,
+    beforeInsert: suspend () -> Unit = {},
 ): Int =
     ringImportLock.withLock {
         check(store.granted())
-        check(canImportRingDay(preview, now, store.overlaps(preview.day), confirmed)) {
+        check(canImportRingDay(preview, approval.now, store.overlaps(preview.day), approval.confirmed)) {
             "Existing records or unconfirmed day"
         }
         val records = ringRecords(preview, registration)
         check(records.isNotEmpty() && store.granted())
+        beforeInsert()
         store.insert(records)
         records.size
     }
