@@ -28,7 +28,12 @@ class M8RingAuditTest {
     @Test
     fun comparisonStatusIsExplicit() {
         check(m8AuditLines(null) == listOf("Health Connect comparison: Unverified"))
+        for (status in M8AuditStatus.entries.filter { it != M8AuditStatus.COMPLETE }) {
+            val failed = m8AuditLines(unavailableRingAudit(status))
+            check(failed == listOf("Health Connect comparison: Unverified", "Audit status: ${status.name}"))
+        }
         val lines = m8AuditLines(M8RingAudit(2, 1, 1, 3))
+        check(lines.contains("Audit status: COMPLETE"))
         check(lines.contains("Exact unique COLMI records: 1/2"))
         check(lines.contains("Duplicate candidates: 1"))
         check(lines.any { it.contains("not import approval") })
