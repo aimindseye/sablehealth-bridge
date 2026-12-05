@@ -16,6 +16,8 @@ internal const val M4_SUMMARY_PERMISSION = "io.github.aimindseye.sablehealthbrid
 private const val HEALTH_PACKAGE = "io.github.aimindseye.sablehealth"
 private const val M4_SUMMARY_MIME = "vnd.android.cursor.dir/vnd.sable.cloud-summary.v1"
 private val m6ActivityUri = "content://$M4_SUMMARY_AUTHORITY/v2/activity".toUri()
+private val m7RecoveryUri = "content://$M4_SUMMARY_AUTHORITY/v3/recovery".toUri()
+private val summaryUris = setOf("content://$M4_SUMMARY_AUTHORITY/v1/steps".toUri(), m6ActivityUri, m7RecoveryUri)
 internal val summaryColumns =
     arrayOf(
         "schema_version",
@@ -39,9 +41,7 @@ class M4SummaryProvider : ContentProvider() {
         val ctx = requireNotNull(context)
         val uid = Binder.getCallingUid()
         val pm = ctx.packageManager
-        require(uri == "content://$M4_SUMMARY_AUTHORITY/v1/steps".toUri() || uri == m6ActivityUri) {
-            "Unsupported summary path"
-        }
+        require(uri in summaryUris) { "Unsupported summary path" }
         val expectedPackage =
             callingPackage == HEALTH_PACKAGE &&
                 pm.getPackagesForUid(uid).orEmpty().contains(HEALTH_PACKAGE)
@@ -61,12 +61,20 @@ class M4SummaryProvider : ContentProvider() {
         m4ValidateSummaryQuery(projection, selection, selectionArgs, sortOrder)
         val state = M4State(requireNotNull(context))
         val now = Instant.now()
-        return if (uri == m6ActivityUri) m6ActivityCursor(state, now) else m4SummaryCursor(state, now)
+        return when (uri) {
+            m6ActivityUri -> m6ActivityCursor(state, now)
+            m7RecoveryUri -> m7RecoveryCursor(state, now)
+            else -> m4SummaryCursor(state, now)
+        }
     }
 
     override fun getType(uri: Uri): String {
         authorize(uri)
-        return if (uri == m6ActivityUri) "vnd.android.cursor.dir/vnd.sable.cloud-summary.v2" else M4_SUMMARY_MIME
+        return when (uri) {
+            m6ActivityUri -> "vnd.android.cursor.dir/vnd.sable.cloud-summary.v2"
+            m7RecoveryUri -> "vnd.android.cursor.dir/vnd.sable.cloud-summary.v3"
+            else -> M4_SUMMARY_MIME
+        }
     }
 
     override fun insert(

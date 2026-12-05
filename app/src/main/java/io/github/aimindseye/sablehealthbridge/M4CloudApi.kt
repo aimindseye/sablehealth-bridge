@@ -6,6 +6,7 @@ import io.github.aimindseye.sablehealthbridge.core.M4Page
 import io.github.aimindseye.sablehealthbridge.core.M4Summary
 import io.github.aimindseye.sablehealthbridge.core.M4Window
 import io.github.aimindseye.sablehealthbridge.core.M6ActivityRow
+import io.github.aimindseye.sablehealthbridge.core.M7RecoveryRow
 import io.github.aimindseye.sablehealthbridge.core.m4FitbitSource
 import io.github.aimindseye.sablehealthbridge.core.m4Offset
 import io.github.aimindseye.sablehealthbridge.core.m4Pages
@@ -68,6 +69,12 @@ internal class M4CloudApi(
         zone: ZoneId,
         now: Instant,
     ): List<M6ActivityRow> = M6ActivityApi(::request).read(today, zone, now)
+
+    fun recovery(
+        today: LocalDate,
+        zone: ZoneId,
+        now: Instant,
+    ): List<M7RecoveryRow> = M7RecoveryApi(::request).read(today, zone, now)
 
     /** Cross-device preview only: source-attributed raw steps and daily oxygen, not an import. */
     fun samsungPresence(

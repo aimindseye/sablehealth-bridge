@@ -171,7 +171,7 @@ internal fun M4CloudScreen(
             Text(foreground.status, style = MaterialTheme.typography.bodySmall)
             if (!foreground.enabled) {
                 Text(
-                    "Read-only activity and measurements. Sleep authorization is separate.",
+                    "Read-only activity and daily recovery. Sleep authorization is separate.",
                     style = MaterialTheme.typography.bodySmall,
                 )
                 val connectLabel = if (foreground.connected) "Reconnect" else "Authorize read access"
@@ -205,7 +205,7 @@ internal fun M4CloudScreen(
                     "Samsung imports: preview only. No step records written. " +
                         "Active calories require live conversion and explicit consent."
                 } else {
-                    "After enabling summaries, view Google Health activity in Sable Health. No Health Connect writes."
+                    "After enabling summaries, view activity and recovery in Sable Health. No Health Connect writes."
                 },
                 style = MaterialTheme.typography.bodySmall,
             )
