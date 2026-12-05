@@ -23,6 +23,14 @@ KOTLIN_MARKER = (
     "could not resolve plugin artifact "
     "'org.jetbrains.kotlin.jvm:org.jetbrains.kotlin.jvm.gradle.plugin:2.4.21'"
 )
+KOTLIN_DIRECT_PLUGIN = (
+    "Plugin [id: 'org.jetbrains.kotlin.jvm', version: '2.4.21', "
+    "artifact: 'org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.21', apply: false] was not found"
+)
+KOTLIN_DIRECT_ARTIFACT = (
+    "could not resolve plugin artifact "
+    "'org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.21'"
+)
 RATE_LIMIT = re.compile(
     r"Could not GET 'https://repo\.maven\.apache\.org/maven2/[^'\r\n]+'\. "
     r'Received status code 429 from server: Too Many Requests'
@@ -42,13 +50,16 @@ def retryable(log):
 
 
 def retryable_plugin_marker(log):
-    # The same pinned plugin resolved in the Android workflow. Only retry this
-    # exact configuration-phase failure, never a task, test or analyzer failure.
+    # Match either exact pinned marker/implementation failure. The direct
+    # useModule mapping emits a different header and artifact coordinate.
+    # Never retry a task, test or analyzer failure.
     return (
         log.count('FAILURE: Build failed with an exception.') == 1
         and log.count('* What went wrong:') == 1
-        and KOTLIN_PLUGIN in log
-        and KOTLIN_MARKER in log
+        and (
+            (KOTLIN_PLUGIN in log and KOTLIN_MARKER in log)
+            or (KOTLIN_DIRECT_PLUGIN in log and KOTLIN_DIRECT_ARTIFACT in log)
+        )
         and 'Execution failed for task ' not in log
         and not any(line.lstrip().startswith('> Task ') for line in log.splitlines())
     )
@@ -73,7 +84,7 @@ def run_gate(run=run_once, pause=time.sleep, command=COMMAND):
         if retryable(log):
             reason = 'MAVEN_429'
         elif retryable_plugin_marker(log):
-            reason = 'KOTLIN_MARKER'
+            reason = 'KOTLIN_DIRECT_ARTIFACT' if KOTLIN_DIRECT_PLUGIN in log else 'KOTLIN_MARKER'
         if attempt == len(DELAYS) or reason is None:
             return code
         delay = DELAYS[attempt]
