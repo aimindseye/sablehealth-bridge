@@ -9,6 +9,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import io.github.aimindseye.sablehealthbridge.core.assessRingOxygen
 import io.github.aimindseye.sablehealthbridge.core.assessRingSleep
+import io.github.aimindseye.sablehealthbridge.core.ringSleepCandidate
 
 private const val HRV_BUCKETS_PER_LINE = 8
 
@@ -36,6 +37,15 @@ internal fun m8ParityLines(
         addAll(m8ParitySettings(result.parity))
         add("Sleep structure: ${assessRingSleep(result.sleep, daysAgo).name}")
         add("Oxygen structure: ${assessRingOxygen(result.oxygen, daysAgo).name}")
+        val candidate = ringSleepCandidate(result.sleep, daysAgo, result.day.day)
+        if (candidate != null) {
+            add("Candidate asleep: ${candidate.asleepMinutes} min; awake: ${candidate.awakeMinutes} min")
+            add("Candidate civil start: ${candidate.start}")
+            add("Candidate civil end: ${candidate.end}")
+        } else {
+            add("Candidate sleep timing: Unverified")
+        }
+        add("Sleep date anchor unverified; preview only")
         addAll(m8AuditLines(result.audit))
         val sleep = result.sleep?.filter { it.daysAgo == daysAgo }
         add("Sleep wire offsets (minutes relative to reported midnight):")
