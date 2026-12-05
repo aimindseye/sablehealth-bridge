@@ -1,8 +1,13 @@
 """Test routing using real Git diffs and fail-closed event cases."""
+import contextlib
+import io
+import json
+import os
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from tools import ci_change_scope as scope
 
@@ -83,6 +88,37 @@ class ScopeTests(unittest.TestCase):
         for name in ("docs/AGENTS.md", "docs/SECURITY.md", "docs/guide\n.md", "tools/readme.md"):
             with self.subTest(name=name):
                 self.assertFalse(scope.docs_only(b":100644 100644 a b M\0" + name.encode() + b"\0"))
+
+    def test_main_output_and_missing_event(self):
+        self.write("docs/guide.md")
+        head = self.commit()
+        event = self.root / "event.json"
+        event.write_text(json.dumps({"before": self.base}), encoding="utf-8")
+        output = self.root / "output"
+        summary = self.root / "summary"
+        env = {"GITHUB_EVENT_PATH": str(event), "GITHUB_EVENT_NAME": "push",
+               "GITHUB_SHA": head, "GITHUB_OUTPUT": str(output),
+               "GITHUB_STEP_SUMMARY": str(summary)}
+        with patch.dict(os.environ, env), patch.object(scope, "full_required", return_value=False), contextlib.redirect_stdout(io.StringIO()):
+            scope.main()
+        self.assertEqual(output.read_text(), "full=false\n")
+        self.assertIn("Documentation-only", summary.read_text())
+        event.unlink()
+        with patch.dict(os.environ, env), contextlib.redirect_stdout(io.StringIO()):
+            scope.main()
+        self.assertTrue(output.read_text().endswith("full=true\n"))
+
+    def test_workflow_guards_present(self):
+        root = Path(__file__).resolve().parents[1] / ".github/workflows"
+        for name in ("android.yml", "sonar.yml", "security.yml"):
+            text = (root / name).read_text()
+            self.assertIn("python3 -B tools/ci_change_scope.py", text)
+            self.assertIn("steps.scope.outputs.full != 'false'", text)
+            self.assertNotIn("paths-ignore:", text)
+            self.assertNotIn("- run: |\n        if:", text)
+        security = (root / "security.yml").read_text().split("  codeql:", 1)[0]
+        self.assertIn("gitleaks git", security)
+        self.assertNotIn("steps.scope.outputs", security)
 
 
 if __name__ == "__main__":
