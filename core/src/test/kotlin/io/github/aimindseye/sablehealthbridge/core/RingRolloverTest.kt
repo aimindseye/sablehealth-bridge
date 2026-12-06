@@ -7,6 +7,7 @@ import java.time.ZoneOffset
 
 class RingRolloverTest {
     private val day = RingDay(LocalDate.of(2026, 12, 5), ZoneOffset.UTC)
+
     // Observed offsets and total duration; individual stages are synthetic.
     private val overnight =
         RingSleepDay(1, 1350, 435, listOf(RingSleepPhase(2, 250), RingSleepPhase(4, 255), RingSleepPhase(5, 20)))
