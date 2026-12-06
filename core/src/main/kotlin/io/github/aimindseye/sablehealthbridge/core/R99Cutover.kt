@@ -13,7 +13,13 @@ data class R99Cutover(
 ) {
     init {
         val selected = ZoneId.of(zone)
-        require(firstStart.atZone(selected).toLocalDate().atStartOfDay(selected).toInstant() == firstStart)
+        require(
+            firstStart
+                .atZone(selected)
+                .toLocalDate()
+                .atStartOfDay(selected)
+                .toInstant() == firstStart,
+        )
     }
 
     fun allows(
@@ -35,7 +41,12 @@ data class R99Cutover(
             fitbit: Boolean,
         ): R99Cutover =
             R99Cutover(
-                now.atZone(zone).toLocalDate().plusDays(1).atStartOfDay(zone).toInstant(),
+                now
+                    .atZone(zone)
+                    .toLocalDate()
+                    .plusDays(1)
+                    .atStartOfDay(zone)
+                    .toInstant(),
                 zone.id,
                 samsung,
                 fitbit,
@@ -95,5 +106,4 @@ fun r99OwnedMatches(
     owned: Int,
     exact: Int,
     after: Boolean,
-): Boolean =
-    expected > 0 && if (after) owned == expected && exact == expected else owned == 0 && exact == 0
+): Boolean = expected > 0 && if (after) owned == expected && exact == expected else owned == 0 && exact == 0

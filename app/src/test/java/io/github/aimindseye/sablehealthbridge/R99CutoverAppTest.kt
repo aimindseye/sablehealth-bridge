@@ -24,12 +24,13 @@ import java.lang.reflect.Proxy
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
+import java.util.UUID
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 @SuppressLint("RestrictedApi") // Synthetic read response construction, as in RingHealthStoreTest.
 class R99CutoverAppTest {
-    private val day = RingDay(LocalDate.of(2026, 12, 7), ZoneOffset.UTC)
+    private val day = RingDay(LocalDate.of(2020, 1, 2), ZoneOffset.UTC)
     private val cutover = R99Cutover(day.start, day.zone.id, true, true)
     private val ring = Device(manufacturer = "COLMI", model = "R02", type = Device.TYPE_RING)
     private val watch = Device(manufacturer = "Samsung", model = "Galaxy Watch7", type = Device.TYPE_WATCH)
@@ -164,7 +165,7 @@ class R99CutoverAppTest {
                     Device::class.java,
                 ).newInstance(
                     Metadata.RECORDING_METHOD_AUTOMATICALLY_RECORDED,
-                    "fixture",
+                    UUID.nameUUIDFromBytes("$origin:$id".toByteArray()).toString(),
                     DataOrigin(origin),
                     Instant.EPOCH,
                     id,

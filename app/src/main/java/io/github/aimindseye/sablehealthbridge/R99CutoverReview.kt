@@ -109,10 +109,12 @@ internal fun r99SameShape(
 ): Boolean =
     when {
         expected is StepsRecord && actual is StepsRecord ->
-            expected.startTime == actual.startTime && expected.endTime == actual.endTime &&
+            expected.startTime == actual.startTime &&
+                expected.endTime == actual.endTime &&
                 expected.count == actual.count
         expected is HeartRateRecord && actual is HeartRateRecord ->
-            expected.startTime == actual.startTime && expected.endTime == actual.endTime &&
+            expected.startTime == actual.startTime &&
+                expected.endTime == actual.endTime &&
                 expected.samples.sortedBy { it.time } == actual.samples.sortedBy { it.time }
         else -> false
     }

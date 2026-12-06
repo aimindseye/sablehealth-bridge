@@ -3,6 +3,7 @@
 from pathlib import Path
 import xml.etree.ElementTree as ET
 import sys
+import re
 
 # Also support runpy.run_path() from the repository test suite.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -94,7 +95,7 @@ assert 'r99Independent(cutover, r99Source(record.metadata)) && expected.none { r
 assert 'metadata.recordingMethod == Metadata.RECORDING_METHOD_AUTOMATICALLY_RECORDED' in r99_review
 r99_core = (root / 'core/src/main/kotlin/io/github/aimindseye/sablehealthbridge/core/R99Cutover.kt').read_text()
 assert 'selectedZone.id == zone && start >= firstStart' in r99_core
-assert 'now.atZone(zone).toLocalDate().plusDays(1).atStartOfDay(zone).toInstant()' in r99_core
+assert re.search(r'now\s*\.atZone\(zone\)\s*\.toLocalDate\(\)\s*\.plusDays\(1\)\s*\.atStartOfDay\(zone\)\s*\.toInstant\(\)', r99_core)
 assert 'if (!source.deviceRecorded) return false' in r99_core
 assert 'cutover.samsung && source.kind == R99DeviceKind.WATCH && brand in samsungBrands && model in samsungModels' in r99_core
 assert 'cutover.fitbit && source.kind == R99DeviceKind.BAND && brand in fitbitBrands && model == "fitbit air"' in r99_core

@@ -162,8 +162,7 @@ internal class AndroidRingHistoryStore(
     override suspend fun conflicts(
         day: RingDay,
         records: List<Record>,
-    ): Boolean =
-        cutover?.let { !R99CutoverReview(client, it).permits(day, records, false) } ?: overlaps(day)
+    ): Boolean = cutover?.let { !R99CutoverReview(client, it).permits(day, records, false) } ?: overlaps(day)
 
     private suspend fun <T : Record> existing(
         type: KClass<T>,
