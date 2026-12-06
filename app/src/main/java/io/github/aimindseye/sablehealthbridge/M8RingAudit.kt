@@ -67,10 +67,12 @@ private class M8AuditProgress {
                 packageName.isBlank()
             }
         val devices =
-            records.groupingBy { record ->
-                val device = record.metadata.device
-                ringReportedDevice(device?.manufacturer, device?.model, device?.type == Device.TYPE_RING)
-            }.eachCount()
+            records
+                .groupingBy { record ->
+                    val device = record.metadata.device
+                    ringReportedDevice(device?.manufacturer, device?.model, device?.type == Device.TYPE_RING)
+                }
+                .eachCount()
         window =
             window.copy(
                 bridgeRecords = bridge,
