@@ -15,9 +15,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import io.github.aimindseye.sablehealthbridge.core.R99Cutover
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.ZoneId
 import java.time.ZoneOffset
 
 private const val M8_REFRESH_MS = 2000L
@@ -42,6 +45,7 @@ internal fun M8RingControls(
     val scope = rememberCoroutineScope()
     var scheduling by remember { mutableStateOf(false) }
     var confirmed by remember(preview) { mutableStateOf(false) }
+    var choices by remember(preview) { mutableStateOf(R99Choices()) }
     LaunchedEffect(state) {
         while (true) {
             enabled = state.current() != null
@@ -53,6 +57,9 @@ internal fun M8RingControls(
     Text(status, modifier = Modifier.testTag("m8-ring-status"))
     Text("One completed day per hourly job; overlap and uncertain writes are held. Sleep/oxygen remain previews.")
     if (enabled) {
+        state.current()?.cutover?.let {
+            Text("First eligible day: ${it.firstStart.atZone(ZoneId.of(it.zone)).toLocalDate()}")
+        }
         TextButton(onClick = {
             runCatching { ports.stop(context) }
                 .onSuccess {
@@ -66,6 +73,7 @@ internal fun M8RingControls(
             enabled = registration != null && !busy && !scheduling,
         ) { Text("Grant background ring access") }
         M8RingConfirmation(confirmed, preview != null && !busy && !scheduling) { confirmed = it }
+        R99SourceControls(choices, preview != null && !busy && !scheduling) { choices = it }
         val complete = preview?.stepsComplete == true && preview.pulseComplete
         val eligible = registration != null && complete && !busy && !scheduling && confirmed
         TextButton(onClick = {
@@ -73,7 +81,9 @@ internal fun M8RingControls(
             scope.launch {
                 try {
                     val selected = checkNotNull(preview).day.day.zone
-                    val consent = state.enable(checkNotNull(registration), selected, selected != ZoneOffset.UTC)
+                    val cutover = R99Cutover.begin(Instant.now(), selected, choices.samsung, choices.fitbit)
+                    val consent =
+                        state.enable(checkNotNull(registration), selected, selected != ZoneOffset.UTC, cutover)
                     ports.schedule(context, consent)
                     enabled = true
                     status = m8RingDisplayStatus(context)

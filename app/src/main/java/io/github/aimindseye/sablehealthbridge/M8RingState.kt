@@ -3,6 +3,7 @@ package io.github.aimindseye.sablehealthbridge
 import android.content.Context
 import android.content.SharedPreferences
 import io.github.aimindseye.sablehealthbridge.core.M8_RING_DAYS
+import io.github.aimindseye.sablehealthbridge.core.R99Cutover
 import io.github.aimindseye.sablehealthbridge.core.m8NextDay
 import java.time.ZoneId
 import java.util.UUID
@@ -18,6 +19,7 @@ internal data class M8RingConsent(
     val registration: String,
     val zone: String,
     val local: Boolean,
+    val cutover: R99Cutover? = null,
 )
 
 internal class M8RingState(
@@ -34,17 +36,21 @@ internal class M8RingState(
             val generation = prefs.getString("generation", null) ?: return@synchronized null
             val registration = prefs.getString("registration", null) ?: return@synchronized null
             val zone = prefs.getString("zone", null) ?: return@synchronized null
-            M8RingConsent(generation, registration, zone, prefs.getBoolean("local", true))
+            val cutover = prefs.getString("r99_cutover", null)?.let { R99Cutover.decode(it) }
+            check(cutover == null || cutover.zone == zone)
+            M8RingConsent(generation, registration, zone, prefs.getBoolean("local", true), cutover)
         }
 
     fun enable(
         registration: RegisteredRing,
         zone: ZoneId,
         local: Boolean,
+        cutover: R99Cutover? = null,
     ): M8RingConsent =
         synchronized(m8RingLock) {
             check(current() == null)
-            val consent = M8RingConsent(UUID.randomUUID().toString(), registration.id, zone.id, local)
+            require(cutover == null || cutover.zone == zone.id)
+            val consent = M8RingConsent(UUID.randomUUID().toString(), registration.id, zone.id, local, cutover)
             check(
                 prefs
                     .edit()
@@ -52,6 +58,7 @@ internal class M8RingState(
                     .putString("registration", registration.id)
                     .putString("zone", zone.id)
                     .putBoolean("local", local)
+                    .putString("r99_cutover", cutover?.encode())
                     .putInt("cursor", 1)
                     .remove("last_attempt_ms")
                     .remove("last_attempt_day")
@@ -67,6 +74,7 @@ internal class M8RingState(
                 prefs
                     .edit()
                     .remove("generation")
+                    .remove("r99_cutover")
                     .remove("last_attempt_ms")
                     .remove("last_attempt_day")
                     .putString("status", "Stopped")

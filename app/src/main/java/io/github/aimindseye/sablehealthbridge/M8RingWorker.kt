@@ -118,6 +118,7 @@ internal suspend fun m8RunRing(
     val now = clock()
     val day = m8RingDay(now, ZoneId.of(consent.zone), daysAgo)
     val dayId = "day_${day.start.epochSecond}"
+    if (consent.cutover?.allows(day.start, day.zone) == false) return "Held: before prospective cutover"
     if (m8RingDecision(day, now, state.attempted(dayId)) != M8RingDecision.READ) {
         return "Held: previously attempted or ineligible day"
     }
@@ -140,7 +141,9 @@ private suspend fun m8ImportCompleteDay(
     val day = result.day.day
     val dayId = "day_${day.start.epochSecond}"
     val store = ports.store()
-    if (store.overlaps(day)) return "Held: existing Health Connect records"
+    if (store.conflicts(day, ringRecords(result.day, consent.registration))) {
+        return "Held: existing Health Connect records"
+    }
     val count =
         importRingDay(store, result.day, consent.registration, RingImportApproval(true, clock())) {
             ports.guard()
@@ -170,7 +173,7 @@ private class AndroidM8RingPorts(
         return readRingHistory(AndroidRingPort(context, adapter.getRemoteDevice(registration.address)), day, now)
     }
 
-    override fun store(): RingHistoryStore = AndroidRingHistoryStore(context)
+    override fun store(): RingHistoryStore = AndroidRingHistoryStore(context, consent.cutover)
 }
 
 internal suspend fun m8RingGuard(

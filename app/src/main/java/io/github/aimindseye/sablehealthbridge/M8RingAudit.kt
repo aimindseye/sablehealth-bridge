@@ -220,7 +220,7 @@ private fun sameColmiRecord(
 }
 
 /** A matching shape is insufficient: verify unique Bridge-origin client identity and metadata. */
-private fun countBridgeExpectedRecords(
+internal fun countBridgeExpectedRecords(
     expected: List<Record>,
     actual: List<Record>,
 ): Int {

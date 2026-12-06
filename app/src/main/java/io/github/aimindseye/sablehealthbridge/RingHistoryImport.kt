@@ -10,6 +10,7 @@ import androidx.health.connect.client.records.metadata.Device
 import androidx.health.connect.client.records.metadata.Metadata
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
+import io.github.aimindseye.sablehealthbridge.core.R99Cutover
 import io.github.aimindseye.sablehealthbridge.core.RingDay
 import io.github.aimindseye.sablehealthbridge.core.RingDayPreview
 import io.github.aimindseye.sablehealthbridge.core.canImportRingDay
@@ -37,6 +38,11 @@ internal interface RingHistoryStore {
     suspend fun granted(): Boolean
 
     suspend fun overlaps(day: RingDay): Boolean
+
+    suspend fun conflicts(
+        day: RingDay,
+        records: List<Record>,
+    ): Boolean = overlaps(day)
 
     suspend fun insert(records: List<Record>)
 
@@ -71,10 +77,10 @@ internal suspend fun importRingDay(
 ): Int =
     ringImportLock.withLock {
         check(store.granted())
-        check(canImportRingDay(preview, approval.now, store.overlaps(preview.day), approval.confirmed)) {
+        val records = ringRecords(preview, registration)
+        check(canImportRingDay(preview, approval.now, store.conflicts(preview.day, records), approval.confirmed)) {
             "Existing records or unconfirmed day"
         }
-        val records = ringRecords(preview, registration)
         check(records.isNotEmpty() && store.granted())
         beforeInsert()
         store.insert(records)
@@ -138,10 +144,12 @@ private fun ringMetadata(id: String): Metadata =
 internal class AndroidRingHistoryStore(
     private val client: () -> HealthConnectClient,
     private val available: () -> Boolean,
+    private val cutover: R99Cutover? = null,
 ) : RingHistoryStore {
-    constructor(context: Context) : this(
+    constructor(context: Context, cutover: R99Cutover? = null) : this(
         { HealthConnectClient.getOrCreate(context) },
         { HealthConnectClient.getSdkStatus(context) == HealthConnectClient.SDK_AVAILABLE },
+        cutover,
     )
 
     override suspend fun granted(): Boolean =
@@ -150,6 +158,12 @@ internal class AndroidRingHistoryStore(
     override suspend fun overlaps(day: RingDay): Boolean =
         existing(StepsRecord::class, day) { it.startTime to it.endTime } ||
             existing(HeartRateRecord::class, day) { it.startTime to it.endTime }
+
+    override suspend fun conflicts(
+        day: RingDay,
+        records: List<Record>,
+    ): Boolean =
+        cutover?.let { !R99CutoverReview(client, it).permits(day, records, false) } ?: overlaps(day)
 
     private suspend fun <T : Record> existing(
         type: KClass<T>,
@@ -187,6 +201,7 @@ internal class AndroidRingHistoryStore(
         day: RingDay,
         records: List<Record>,
     ): Boolean {
+        cutover?.let { return R99CutoverReview(client, it).permits(day, records, true) }
         val audit = readM8RingAudit(client, day, records)
         return ringMigrationAssessment(audit) == RingMigrationAssessment.EXACT_BRIDGE_RECORDS_PRESENT
     }
