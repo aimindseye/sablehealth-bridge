@@ -24,6 +24,10 @@ data class R99Cutover(
     fun encode(): String = "${firstStart.epochSecond}|$zone|${if (samsung) 1 else 0}|${if (fitbit) 1 else 0}"
 
     companion object {
+        private const val FIELD_COUNT = 4
+        private const val SAMSUNG_INDEX = 2
+        private const val FITBIT_INDEX = 3
+
         fun begin(
             now: Instant,
             zone: ZoneId,
@@ -39,13 +43,13 @@ data class R99Cutover(
 
         fun decode(value: String): R99Cutover {
             val fields = value.split('|')
-            require(fields.size == 4 && fields.drop(2).all { it == "0" || it == "1" })
+            require(fields.size == FIELD_COUNT && fields.drop(SAMSUNG_INDEX).all { it == "0" || it == "1" })
             val result =
                 R99Cutover(
                     Instant.ofEpochSecond(fields[0].toLong()),
                     fields[1],
-                    fields[2] == "1",
-                    fields[3] == "1",
+                    fields[SAMSUNG_INDEX] == "1",
+                    fields[FITBIT_INDEX] == "1",
                 )
             require(result.encode() == value)
             return result

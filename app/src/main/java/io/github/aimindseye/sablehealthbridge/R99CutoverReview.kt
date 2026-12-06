@@ -43,7 +43,8 @@ internal class R99CutoverReview(
             val steps = read(hc, day, StepsRecord::class) { it.startTime to it.endTime }
             val pulse = read(hc, day, HeartRateRecord::class) { it.startTime to it.endTime }
             check(hc.permissionController.getGrantedPermissions().containsAll(RING_HISTORY_PERMISSIONS))
-            r99ReviewRecords(cutover, expected, steps + pulse, after)
+            val records: List<Record> = steps
+            r99ReviewRecords(cutover, expected, records + pulse, after)
         } == true
     }
 
