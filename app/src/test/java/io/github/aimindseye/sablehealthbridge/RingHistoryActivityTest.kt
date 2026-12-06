@@ -86,12 +86,25 @@ class RingHistoryActivityTest {
         compose.onNodeWithText("Read selected day").performClick()
         compose.onNodeWithText("History preview ready; nothing imported").assertIsDisplayed()
         check(store.writes == 0)
-        confirmImport()
-        compose.onNodeWithText("1 records imported; metadata readback verified.").performScrollTo().assertIsDisplayed()
-        check(store.writes == 1)
+        compose.onNodeWithTag("ring-clock-local").performScrollTo().performClick()
+        compose.onNodeWithText("Import closed day").assertDoesNotExist()
+        compose.onNodeWithTag("ring-clock-local").performScrollTo().performClick()
+        compose.onNodeWithText("Read selected day").performScrollTo().performClick()
+        compose.onNodeWithText("History preview ready; nothing imported").performScrollTo().assertIsDisplayed()
+        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        compose.onNodeWithText("Import closed day").assertDoesNotExist()
         compose.onNodeWithText("Read selected day").performScrollTo().performClick()
         confirmImport()
-        compose.onNodeWithText("Not confirmed.", substring = true).performScrollTo().assertIsDisplayed()
+        compose
+            .onNodeWithText("1 records imported; metadata and independent readback verified.")
+            .performScrollTo()
+            .assertIsDisplayed()
+        check(store.writes == 1)
+        compose.onNodeWithText("Read selected day").performScrollTo().performClick()
+        compose.onNodeWithText("Native day already attempted; import disabled").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("ring-import-confirmation").performScrollTo().performClick()
+        compose.onNodeWithText("Import closed day").performScrollTo().assertIsNotEnabled()
         check(store.writes == 1)
     }
 
@@ -110,6 +123,11 @@ class RingHistoryActivityTest {
         override suspend fun granted(): Boolean = true
 
         override suspend fun overlaps(day: RingDay): Boolean = writes > 0
+
+        override suspend fun verifyIndependent(
+            day: RingDay,
+            records: List<Record>,
+        ): Boolean = writes == 1 && records.size == 1
 
         override suspend fun insert(records: List<Record>) {
             check(records.size == 1)

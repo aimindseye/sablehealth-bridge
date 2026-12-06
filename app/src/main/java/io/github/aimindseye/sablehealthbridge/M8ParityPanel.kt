@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import io.github.aimindseye.sablehealthbridge.core.assessRingOxygen
 import io.github.aimindseye.sablehealthbridge.core.assessRingSleep
 import io.github.aimindseye.sablehealthbridge.core.ringSleepCandidate
+import io.github.aimindseye.sablehealthbridge.core.ringSleepTimeline
 
 private const val HRV_BUCKETS_PER_LINE = 8
 
@@ -47,6 +48,13 @@ internal fun m8ParityLines(
         }
         add("Sleep date anchor unverified; preview only")
         addAll(m8AuditLines(result.audit))
+        add("Migration assessment: ${ringMigrationAssessment(result.audit).name}")
+        add("Selected-day assessment only; broader import guard remains mandatory")
+        val timeline = ringSleepTimeline(result.sleep, daysAgo, result.day.day)
+        add("Sleep stage timeline: ${if (timeline == null) "Unverified" else "Same-day candidate"}")
+        timeline.orEmpty().forEach { stage ->
+            add("Candidate stage ${stage.type}: ${stage.start} to ${stage.end}")
+        }
         val sleep = result.sleep?.filter { it.daysAgo == daysAgo }
         add("Sleep wire offsets (minutes relative to reported midnight):")
         if (sleep.isNullOrEmpty()) add(if (sleep == null) "Unverified" else "No selected-day record")

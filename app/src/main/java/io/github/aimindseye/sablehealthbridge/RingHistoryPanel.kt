@@ -24,6 +24,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
 private const val MAX_HISTORY_DAYS = 7
@@ -157,13 +159,25 @@ private fun RingHistoryReview(
                     checked = confirmed,
                     onCheckedChange = { confirmed = it },
                     enabled = !busy,
-                    modifier = Modifier.testTag("ring-import-confirmation"),
+                    modifier =
+                        Modifier
+                            .testTag("ring-import-confirmation")
+                            .semantics { contentDescription = "Confirm native import reviewed" },
                 )
                 Text("I verified this day and paused other ring writers", modifier = Modifier.padding(top = 12.dp))
             }
+            if (result.importAttempted) {
+                Text("Native day already attempted; import disabled")
+            }
             Button(
                 onClick = { onImport(confirmed) },
-                enabled = confirmed && !busy && result.stepsComplete && result.pulseComplete && result.day.count() > 0,
+                enabled =
+                    confirmed &&
+                        !busy &&
+                        !result.importAttempted &&
+                        result.stepsComplete &&
+                        result.pulseComplete &&
+                        result.day.count() > 0,
             ) { Text("Import closed day") }
         }
     }
