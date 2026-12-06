@@ -60,8 +60,47 @@ assert 'gatt.writeDescriptor(descriptor, BluetoothGattDescriptor.ENABLE_NOTIFICA
 for forbidden in ('createBond(', 'setTime(', 'insertRecords(', 'deleteRecords(', 'updateRecords('):
     assert forbidden not in transport
 ring_import = (source / 'RingHistoryImport.kt').read_text()
-# M8 keeps the same consent/time/overlap gate in the approval-based overload.
-assert 'canImportRingDay(preview, approval.now, store.overlaps(preview.day), approval.confirmed)' in ring_import
+# R99: consent/time/record-aware conflict gate; legacy/manual path remains all-writer conservative.
+assert 'canImportRingDay(preview, approval.now, store.conflicts(preview.day, records), approval.confirmed)' in ring_import
+assert '): Boolean = overlaps(day)' in ring_import
+assert 'cutover?.let { !R99CutoverReview(client, it).permits(day, records, false) } ?: overlaps(day)' in ring_import
+assert 'cutover?.let { return R99CutoverReview(client, it).permits(day, records, true) }' in ring_import
+assert 'ringMigrationAssessment(audit) == RingMigrationAssessment.EXACT_BRIDGE_RECORDS_PRESENT' in ring_import
+assert 'ringImportLock.withLock' in ring_import
+assert ring_import.index('val records = ringRecords(preview, registration)') < ring_import.index('canImportRingDay(preview, approval.now')
+assert ring_import.index('store.insert(records)') < ring_import.index('check(store.verifyIndependent(preview.day, records) && store.granted())')
+assert 'verifyRingRecordValues(expected, actual)' in ring_import
+assert 'ids.distinct().size == ids.size' in ring_import
+# Prospective worker, durable reservation and exact readback use the same reviewed store.
+r99_worker = (source / 'M8RingWorker.kt').read_text()
+assert 'AndroidRingHistoryStore(context, consent.cutover)' in r99_worker
+assert r99_worker.index('consent.cutover?.allows(day.start, day.zone) == false') < r99_worker.index('ports.read(registration, day, now)')
+assert 'store.conflicts(day, ringRecords(result.day, consent.registration))' in r99_worker
+assert 'state.attempted(dayId)' in r99_worker
+assert r99_worker.index('importRingDay(store, result.day, consent.registration') < r99_worker.index('state.reserve(consent, dayId)') < r99_worker.index('state.confirm(dayId)')
+assert 'state.current() == consent' in r99_worker
+r99_review = (source / 'R99CutoverReview.kt').read_text()
+assert 'if (!cutover.allows(day.start, day.zone) || expected.isEmpty()) return false' in r99_review
+assert 'withTimeoutOrNull(minOf(timeout, R99_TIMEOUT))' in r99_review
+assert r99_review.count('check(hc.permissionController.getGrantedPermissions().containsAll(RING_HISTORY_PERMISSIONS))') == 2
+assert 'day.start.minus(Duration.ofDays(R99_LOOKBACK)), day.end.plus(Duration.ofDays(1))' in r99_review
+assert 'val steps = read(hc, day, StepsRecord::class)' in r99_review and 'val pulse = read(hc, day, HeartRateRecord::class)' in r99_review
+assert 'check(page.records.size <= R99_PAGE_SIZE)' in r99_review
+assert 'check(next.isNotBlank() && seen.add(next))' in r99_review
+assert 'error("Incomplete cutover review")' in r99_review
+assert 'countBridgeExpectedRecords(expected, owned)' in r99_review
+assert 'if (!r99OwnedMatches(expected.size, owned.size, exact, after)) return false' in r99_review
+assert 'r99Independent(cutover, r99Source(record.metadata)) && expected.none { r99SameShape(it, record) }' in r99_review
+assert 'metadata.recordingMethod == Metadata.RECORDING_METHOD_AUTOMATICALLY_RECORDED' in r99_review
+r99_core = (root / 'core/src/main/kotlin/io/github/aimindseye/sablehealthbridge/core/R99Cutover.kt').read_text()
+assert 'selectedZone.id == zone && start >= firstStart' in r99_core
+assert 'now.atZone(zone).toLocalDate().plusDays(1).atStartOfDay(zone).toInstant()' in r99_core
+assert 'if (!source.deviceRecorded) return false' in r99_core
+assert 'cutover.samsung && source.kind == R99DeviceKind.WATCH && brand in samsungBrands && model in samsungModels' in r99_core
+assert 'cutover.fitbit && source.kind == R99DeviceKind.BAND && brand in fitbitBrands && model == "fitbit air"' in r99_core
+assert 'expected > 0 && if (after) owned == expected && exact == expected else owned == 0 && exact == 0' in r99_core
+for r99_source in (r99_worker, r99_review):
+    assert all(token not in r99_source for token in ('insertRecords(', 'deleteRecords(', 'updateRecords('))
 assert 'RingImportApproval(confirmed, now)' in ring_import
 assert ring_import.index('check(store.granted())') < ring_import.index('canImportRingDay(preview, approval.now')
 assert ring_import.index('canImportRingDay(preview, approval.now') < ring_import.index('beforeInsert()')
