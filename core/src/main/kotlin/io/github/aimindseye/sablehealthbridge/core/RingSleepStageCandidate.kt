@@ -2,7 +2,7 @@ package io.github.aimindseye.sablehealthbridge.core
 
 import java.time.LocalDateTime
 
-/** Preview-only civil stage intervals; same-day sessions only, no clock ambiguity. */
+/** Preview-only civil stage intervals; end-date interpretation, no clock ambiguity. */
 data class RingSleepStageCandidate(
     val type: Int,
     val start: LocalDateTime,
@@ -15,7 +15,6 @@ fun ringSleepTimeline(
     day: RingDay,
 ): List<RingSleepStageCandidate>? {
     val candidate = ringSleepCandidate(records, daysAgo, day) ?: return null
-    val sameDay = candidate.start.toLocalDate() == day.date && candidate.end.toLocalDate() == day.date
     val night = requireNotNull(records).single { it.daysAgo == daysAgo }
     var cursor = candidate.start
     val stages =
@@ -23,5 +22,5 @@ fun ringSleepTimeline(
             val next = cursor.plusMinutes(phase.minutes.toLong())
             RingSleepStageCandidate(phase.type, cursor, next).also { cursor = next }
         }
-    return stages.takeIf { sameDay && cursor == candidate.end && candidate.asleepMinutes > 0 }
+    return stages.takeIf { cursor == candidate.end && candidate.asleepMinutes > 0 }
 }

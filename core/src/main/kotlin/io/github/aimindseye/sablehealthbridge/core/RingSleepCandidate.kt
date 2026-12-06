@@ -20,7 +20,7 @@ fun ringSleepCandidate(
     if (assessRingSleep(records, daysAgo) != RingWireAssessment.STRUCTURALLY_CONSISTENT) return null
     val night = requireNotNull(records).single { it.daysAgo == daysAgo }
     val midnight = day.date.atStartOfDay()
-    val start = midnight.plusMinutes(night.startMinute.toLong())
+    val start = midnight.plusMinutes(normalizedRingSleepStart(night).toLong())
     val end = midnight.plusMinutes(night.endMinute.toLong())
     val awake = night.phases.filter { it.type == AWAKE_STAGE }.sumOf { it.minutes }
     val asleep = night.phases.sumOf { it.minutes } - awake

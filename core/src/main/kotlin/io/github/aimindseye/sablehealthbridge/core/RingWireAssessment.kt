@@ -31,7 +31,7 @@ fun assessRingSleep(
     }
 
 private fun validSleep(night: RingSleepDay): Boolean {
-    val duration = night.endMinute.toLong() - night.startMinute
+    val duration = night.endMinute.toLong() - normalizedRingSleepStart(night)
     val bounds = night.startMinute in -DAY_MINUTES until DAY_MINUTES && night.endMinute in 0..DAY_MINUTES
     val stages = night.phases.all { it.type in FIRST_KNOWN_STAGE..LAST_KNOWN_STAGE && it.minutes > 0 }
     val total = night.phases.sumOf { it.minutes.toLong() }
@@ -58,3 +58,11 @@ fun assessRingOxygen(
 private fun validOxygen(selected: List<RingOxygenHour>): Boolean =
     selected.all { it.hour in 0 until HOURS && it.min in 1..it.max && it.max <= MAX_PERCENT } &&
         selected.map { it.hour }.distinct().size == selected.size
+
+/** End-date interpretation for preview only; the physical date anchor remains unqualified. */
+internal fun normalizedRingSleepStart(night: RingSleepDay): Int =
+    if (night.startMinute in 0 until DAY_MINUTES && night.endMinute in 0 until night.startMinute) {
+        night.startMinute - DAY_MINUTES
+    } else {
+        night.startMinute
+    }

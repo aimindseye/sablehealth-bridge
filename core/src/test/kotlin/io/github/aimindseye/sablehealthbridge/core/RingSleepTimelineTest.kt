@@ -23,7 +23,9 @@ class RingSleepTimelineTest {
     fun rejectsUnqualifiedSessions() {
         check(ringSleepTimeline(null, 1, day) == null)
         check(ringSleepTimeline(listOf(night), 2, day) == null)
-        check(ringSleepTimeline(listOf(night.copy(startMinute = -5, endMinute = 15)), 1, day) == null)
+        val overnight = checkNotNull(ringSleepTimeline(listOf(night.copy(startMinute = -5, endMinute = 15)), 1, day))
+        check(overnight.first().start == day.date.atStartOfDay().minusMinutes(5))
+        check(overnight.last().end == day.date.atStartOfDay().plusMinutes(15))
         val awake = night.copy(phases = listOf(RingSleepPhase(5, 20)))
         check(ringSleepTimeline(listOf(awake), 1, day) == null)
         val dst = RingDay(LocalDate.of(2026, 3, 8), ZoneId.of("America/New_York"))

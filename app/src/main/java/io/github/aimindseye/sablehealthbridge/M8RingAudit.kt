@@ -9,6 +9,8 @@ import androidx.health.connect.client.records.metadata.Device
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import io.github.aimindseye.sablehealthbridge.core.RingDay
+import io.github.aimindseye.sablehealthbridge.core.RingReportedDevice
+import io.github.aimindseye.sablehealthbridge.core.ringReportedDevice
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Instant
@@ -37,6 +39,9 @@ internal data class M8AuditWindow(
     val otherRecords: Int? = null,
     val unknownRecords: Int? = null,
     val bridgeExpectedRecords: Int? = null,
+    val reportedColmi: Int? = null,
+    val reportedOther: Int? = null,
+    val reportedIncomplete: Int? = null,
 )
 
 private class M8AuditProgress {
@@ -61,12 +66,19 @@ private class M8AuditProgress {
                 val packageName = it.metadata.dataOrigin.packageName
                 packageName.isBlank()
             }
+        val devices = records.groupingBy { record ->
+            val device = record.metadata.device
+            ringReportedDevice(device?.manufacturer, device?.model, device?.type == Device.TYPE_RING)
+        }.eachCount()
         window =
             window.copy(
                 bridgeRecords = bridge,
                 otherRecords = records.size - bridge - unknown,
                 unknownRecords = unknown,
                 bridgeExpectedRecords = countBridgeExpectedRecords(expected, records),
+                reportedColmi = devices[RingReportedDevice.COLMI_R02] ?: 0,
+                reportedOther = devices[RingReportedDevice.OTHER_MODEL] ?: 0,
+                reportedIncomplete = devices[RingReportedDevice.INCOMPLETE] ?: 0,
             )
     }
 }

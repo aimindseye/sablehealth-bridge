@@ -47,11 +47,12 @@ internal fun m8ParityLines(
             add("Candidate sleep timing: Unverified")
         }
         add("Sleep date anchor unverified; preview only")
+        add("Overnight interpretation assumes selected day is the end date")
         addAll(m8AuditLines(result.audit))
         add("Migration assessment: ${ringMigrationAssessment(result.audit).name}")
         add("Selected-day assessment only; broader import guard remains mandatory")
         val timeline = ringSleepTimeline(result.sleep, daysAgo, result.day.day)
-        add("Sleep stage timeline: ${if (timeline == null) "Unverified" else "Same-day candidate"}")
+        add("Sleep stage timeline: ${if (timeline == null) "Unverified" else "Civil candidate (date unverified)"}")
         timeline.orEmpty().forEach { stage ->
             add("Candidate stage ${stage.type}: ${stage.start} to ${stage.end}")
         }
@@ -118,5 +119,9 @@ private fun m8AuditWindowLines(window: M8AuditWindow?): List<String> =
             window.otherRecords?.let { add("Other-origin visible records: $it") }
             window.unknownRecords?.let { add("Unknown-origin visible records: $it") }
             window.bridgeExpectedRecords?.let { add("Exact Bridge client-identity records: $it") }
+            window.reportedColmi?.let { add("Reported COLMI R02 ring records: $it") }
+            window.reportedOther?.let { add("Other reported make/model records: $it") }
+            window.reportedIncomplete?.let { add("Incomplete device attribution records: $it") }
+            if (window.reportedColmi != null) add("Device metadata is not verified wearable identity or write clearance")
         }
     }
