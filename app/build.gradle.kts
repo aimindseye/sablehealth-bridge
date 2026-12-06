@@ -21,8 +21,8 @@ android {
         applicationId = "io.github.aimindseye.sablehealthbridge"
         minSdk = 30
         targetSdk = 36
-        versionCode = 23
-        versionName = "0.8.4-m8-r9"
+        versionCode = 24
+        versionName = "0.8.5-m8-r92"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "SOURCE_REVISION", "\"${sourceRevision.get()}\"")
     }

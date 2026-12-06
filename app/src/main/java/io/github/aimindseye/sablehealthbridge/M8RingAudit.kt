@@ -11,13 +11,12 @@ import androidx.health.connect.client.time.TimeRangeFilter
 import io.github.aimindseye.sablehealthbridge.core.RingDay
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
-import java.time.Duration
 import java.time.Instant
 import kotlin.reflect.KClass
 
 private const val PAGE_LIMIT = 30
-private const val PAGE_SIZE = 100
-private const val LOOKBACK_DAYS = 7L
+private const val PAGE_SIZE = 500
+private const val BRIDGE_ORIGIN = "io.github.aimindseye.sablehealthbridge"
 private const val AUDIT_TIMEOUT_MS = 30_000L
 
 /** Counts only; never expose writer IDs or raw samples and never authorize an import. */
@@ -27,7 +26,43 @@ internal data class M8RingAudit(
     val duplicateCandidates: Int,
     val overlapping: Int,
     val status: M8AuditStatus = M8AuditStatus.COMPLETE,
+    val window: M8AuditWindow? = null,
 )
+
+/** Page counts survive a failed query; origin counts are only set on full success. */
+internal data class M8AuditWindow(
+    val stepsPages: Int = 0,
+    val pulsePages: Int = 0,
+    val bridgeRecords: Int? = null,
+    val otherRecords: Int? = null,
+    val unknownRecords: Int? = null,
+    val bridgeExpectedRecords: Int? = null,
+)
+
+private class M8AuditProgress {
+    var window = M8AuditWindow()
+
+    fun page(type: KClass<out Record>) {
+        window =
+            if (type == StepsRecord::class) {
+                window.copy(stepsPages = window.stepsPages + 1)
+            } else {
+                window.copy(pulsePages = window.pulsePages + 1)
+            }
+    }
+
+    fun origins(records: List<Record>, expected: List<Record>) {
+        val bridge = records.count { it.metadata.dataOrigin.packageName == BRIDGE_ORIGIN }
+        val unknown = records.count { it.metadata.dataOrigin.packageName.isBlank() }
+        window =
+            window.copy(
+                bridgeRecords = bridge,
+                otherRecords = records.size - bridge - unknown,
+                unknownRecords = unknown,
+                bridgeExpectedRecords = countBridgeExpectedRecords(expected, records),
+            )
+    }
+}
 
 internal enum class M8AuditStatus {
     COMPLETE,
@@ -54,15 +89,26 @@ internal suspend fun readM8RingAudit(
     day: RingDay,
     expected: List<Record>,
     timeoutMs: Long = AUDIT_TIMEOUT_MS,
-): M8RingAudit =
-    withTimeoutOrNull(minOf(timeoutMs, AUDIT_TIMEOUT_MS)) {
-        readM8RingAuditInternal(clientProvider, day, expected)
-    } ?: unavailableRingAudit(M8AuditStatus.TIMEOUT)
+): M8RingAudit {
+    val progress = M8AuditProgress()
+    val audit =
+        withTimeoutOrNull(minOf(timeoutMs, AUDIT_TIMEOUT_MS)) {
+            readM8RingAuditInternal(clientProvider, day, expected, progress)
+        } ?: unavailableRingAudit(M8AuditStatus.TIMEOUT)
+    val window =
+        if (audit.status == M8AuditStatus.COMPLETE) {
+            progress.window
+        } else {
+            M8AuditWindow(progress.window.stepsPages, progress.window.pulsePages)
+        }
+    return audit.copy(window = window)
+}
 
 private suspend fun readM8RingAuditInternal(
     clientProvider: () -> HealthConnectClient,
     day: RingDay,
     expected: List<Record>,
+    progress: M8AuditProgress,
 ): M8RingAudit =
     try {
         val client = clientProvider()
@@ -72,11 +118,14 @@ private suspend fun readM8RingAuditInternal(
                 HealthPermission.getReadPermission(HeartRateRecord::class),
             )
         if (client.permissionController.getGrantedPermissions().containsAll(permissions)) {
-            val steps = readAuditRecords(client, StepsRecord::class, day) { it.startTime to it.endTime }
-            val pulse = readAuditRecords(client, HeartRateRecord::class, day) { it.startTime to it.endTime }
+            val steps = readAuditRecords(client, StepsRecord::class, day, progress) { it.startTime to it.endTime }
+            val pulse = readAuditRecords(client, HeartRateRecord::class, day, progress) { it.startTime to it.endTime }
             if (client.permissionController.getGrantedPermissions().containsAll(permissions)) {
                 val records: List<Record> = steps
-                compareM8RingAudit(expected, records + pulse)
+                val actual = records + pulse
+                val audit = compareM8RingAudit(expected, actual)
+                progress.origins(actual, expected)
+                audit
             } else {
                 unavailableRingAudit(M8AuditStatus.READ_PERMISSION_LOST)
             }
@@ -97,14 +146,17 @@ private suspend fun <T : Record> readAuditRecords(
     client: HealthConnectClient,
     type: KClass<T>,
     day: RingDay,
+    progress: M8AuditProgress,
     interval: (T) -> Pair<Instant, Instant>,
 ): List<T> {
-    val range = TimeRangeFilter.between(day.start.minus(Duration.ofDays(LOOKBACK_DAYS)), day.end)
+    // Comparison within the requested day only; never used for import overlap clearance.
+    val range = TimeRangeFilter.between(day.start, day.end)
     val seen = mutableSetOf<String>()
     val found = mutableListOf<T>()
     var cursor: String? = null
     repeat(PAGE_LIMIT) {
         val page = client.readRecords(ReadRecordsRequest(type, range, pageSize = PAGE_SIZE, pageToken = cursor))
+        progress.page(type)
         validateAuditPageSize(page.records.size)
         found += page.records.filter { record -> interval(record).let { day.overlaps(it.first, it.second) } }
         val next = page.pageToken ?: return found
@@ -145,3 +197,31 @@ private fun sameColmiRecord(
         else -> false
     }
 }
+
+/** A matching shape is insufficient: verify unique Bridge-origin client identity and metadata. */
+private fun countBridgeExpectedRecords(
+    expected: List<Record>,
+    actual: List<Record>,
+): Int {
+    val owned = actual.filter { it.metadata.dataOrigin.packageName == BRIDGE_ORIGIN }
+    val byId = owned.groupBy { it.metadata.clientRecordId }
+    return expected.count { item ->
+        val id = item.metadata.clientRecordId
+        val candidate = byId[id]?.singleOrNull()
+        !id.isNullOrBlank() && candidate != null && sameBridgeExpectedRecord(item, candidate)
+    }
+}
+
+private fun sameBridgeExpectedRecord(expected: Record, actual: Record): Boolean =
+    expected.metadata.clientRecordVersion == actual.metadata.clientRecordVersion &&
+        expected.metadata.recordingMethod == actual.metadata.recordingMethod &&
+        sameColmiRecord(expected, actual) && sameAuditOffsets(expected, actual)
+
+private fun sameAuditOffsets(expected: Record, actual: Record): Boolean =
+    when {
+        expected is StepsRecord && actual is StepsRecord ->
+            expected.startZoneOffset == actual.startZoneOffset && expected.endZoneOffset == actual.endZoneOffset
+        expected is HeartRateRecord && actual is HeartRateRecord ->
+            expected.startZoneOffset == actual.startZoneOffset && expected.endZoneOffset == actual.endZoneOffset
+        else -> false
+    }

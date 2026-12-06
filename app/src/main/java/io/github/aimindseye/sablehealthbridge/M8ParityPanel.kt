@@ -86,14 +86,29 @@ internal fun m8AuditLines(audit: M8RingAudit?): List<String> =
     if (audit == null) {
         listOf("Health Connect comparison: Unverified")
     } else if (audit.status != M8AuditStatus.COMPLETE) {
-        listOf("Health Connect comparison: Unverified", "Audit status: ${audit.status.name}")
+        listOf(
+            "Health Connect comparison: Unverified",
+            "Audit status: ${audit.status.name}",
+        ) + m8AuditWindowLines(audit.window)
     } else {
         listOf(
             "Health Connect comparison: bounded read-only record review",
             "Audit status: COMPLETE",
             "Exact unique COLMI records: ${audit.exactColmi}/${audit.expected}",
             "Duplicate candidates: ${audit.duplicateCandidates}",
-            "Overlapping records (all visible writers): ${audit.overlapping}",
+            "Overlapping records (selected-day query): ${audit.overlapping}",
             "Record shape comparison only; not import approval or proof of writer identity",
-        )
+        ) + m8AuditWindowLines(audit.window)
+    }
+
+private fun m8AuditWindowLines(window: M8AuditWindow?): List<String> =
+    buildList {
+        if (window != null) {
+            add("Audit window: selected civil day; not overlap clearance")
+            add("Audit pages: steps ${window.stepsPages}; pulse ${window.pulsePages}")
+            window.bridgeRecords?.let { add("Bridge-origin visible records: $it") }
+            window.otherRecords?.let { add("Other-origin visible records: $it") }
+            window.unknownRecords?.let { add("Unknown-origin visible records: $it") }
+            window.bridgeExpectedRecords?.let { add("Exact Bridge client-identity records: $it") }
+        }
     }
