@@ -23,7 +23,7 @@ private const val STEP_SLOT_SECONDS = 900L
 private const val PULSE_SLOT_SECONDS = 300L
 private const val OVERLAP_LOOKBACK_DAYS = 7L
 private const val OVERLAP_PAGE_LIMIT = 30
-private const val OVERLAP_PAGE_SIZE = 100
+private const val OVERLAP_PAGE_SIZE = 500
 
 internal val RING_HISTORY_PERMISSIONS =
     setOf(
@@ -39,6 +39,11 @@ internal interface RingHistoryStore {
     suspend fun overlaps(day: RingDay): Boolean
 
     suspend fun insert(records: List<Record>)
+
+    suspend fun verifyIndependent(
+        day: RingDay,
+        records: List<Record>,
+    ): Boolean
 }
 
 private val ringImportLock = Mutex()
@@ -73,6 +78,9 @@ internal suspend fun importRingDay(
         check(records.isNotEmpty() && store.granted())
         beforeInsert()
         store.insert(records)
+        check(store.verifyIndependent(preview.day, records) && store.granted()) {
+            "Independent readback not confirmed; do not retry"
+        }
         records.size
     }
 
@@ -173,6 +181,14 @@ internal class AndroidRingHistoryStore(
             cursor = next
         }
         error("Incomplete Health Connect overlap review")
+    }
+
+    override suspend fun verifyIndependent(
+        day: RingDay,
+        records: List<Record>,
+    ): Boolean {
+        val audit = readM8RingAudit(client, day, records)
+        return ringMigrationAssessment(audit) == RingMigrationAssessment.EXACT_BRIDGE_RECORDS_PRESENT
     }
 
     override suspend fun insert(records: List<Record>) {

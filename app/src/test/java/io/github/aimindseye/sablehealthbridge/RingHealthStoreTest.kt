@@ -99,7 +99,7 @@ class RingHealthStoreTest {
             check(runCatching { store.overlaps(day) }.isFailure)
             fixture.pages = { ReadRecordsResponse(emptyList<Record>(), "") }
             check(runCatching { store.overlaps(day) }.isFailure)
-            fixture.pages = { ReadRecordsResponse(List(101) { earlier }, null) }
+            fixture.pages = { ReadRecordsResponse(List(501) { earlier }, null) }
             check(runCatching { store.overlaps(day) }.isFailure)
             var cursor = 0
             fixture.pages = { ReadRecordsResponse(emptyList<Record>(), (++cursor).toString()) }
@@ -254,6 +254,25 @@ class RingHealthStoreTest {
             check(incomplete.status == M8AuditStatus.PAGE_TOKEN_INVALID)
             check(incomplete.window == M8AuditWindow(stepsPages = 1, pulsePages = 2))
             check(incomplete.exactColmi == 0 && incomplete.overlapping == 0 && fixture.inserts == 0)
+        }
+
+    @Test
+    fun independentVerificationRefusesMissingForeignAndIncompleteReadback() =
+        runBlocking {
+            check(!store.verifyIndependent(day, records))
+            fixture.pages = { request ->
+                if (request.recordType == StepsRecord::class) {
+                    ReadRecordsResponse(records.filterIsInstance<StepsRecord>(), null)
+                } else {
+                    ReadRecordsResponse(records.filterIsInstance<HeartRateRecord>(), null)
+                }
+            }
+            check(!store.verifyIndependent(day, records))
+            fixture.pages = { ReadRecordsResponse(emptyList<Record>(), "repeat") }
+            check(!store.verifyIndependent(day, records))
+            fixture.granted = emptySet()
+            check(!store.verifyIndependent(day, records))
+            check(fixture.inserts == 0)
         }
 
     private class StoreFixture {
