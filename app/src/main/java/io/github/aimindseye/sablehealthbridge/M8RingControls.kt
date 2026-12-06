@@ -28,7 +28,28 @@ private const val M8_REFRESH_MS = 2000L
 internal class M8RingControlPorts(
     val schedule: suspend (Context, M8RingConsent) -> Unit = ::m8ScheduleRing,
     val stop: (Context) -> Unit = ::m8StopRing,
-)
+) {
+    suspend fun enableRing(
+        context: Context,
+        state: M8RingState,
+        registration: RegisteredRing?,
+        preview: RingReadResult?,
+        choices: R99Choices,
+    ): String? =
+        try {
+            val selected = checkNotNull(preview).day.day.zone
+            val cutover = R99Cutover.begin(Instant.now(), selected, choices.samsung, choices.fitbit)
+            val consent = state.enable(checkNotNull(registration), selected, selected != ZoneOffset.UTC, cutover)
+            schedule(context, consent)
+            m8RingDisplayStatus(context)
+        } catch (cancelled: CancellationException) {
+            runCatching { stop(context) }
+            throw cancelled
+        } catch (_: Exception) {
+            runCatching { stop(context) }
+            null
+        }
+}
 
 @Composable
 internal fun M8RingControls(
@@ -80,7 +101,7 @@ internal fun M8RingControls(
             scheduling = true
             scope.launch {
                 try {
-                    val result = m8EnableRing(context, state, ports, registration, preview, choices)
+                    val result = ports.enableRing(context, state, registration, preview, choices)
                     if (result != null) enabled = true
                     status = result ?: "Scheduling not confirmed"
                 } finally {
@@ -97,28 +118,6 @@ private fun M8CutoverDate(state: M8RingState) {
         Text("First eligible day: ${it.firstStart.atZone(ZoneId.of(it.zone)).toLocalDate()}")
     }
 }
-
-private suspend fun m8EnableRing(
-    context: Context,
-    state: M8RingState,
-    ports: M8RingControlPorts,
-    registration: RegisteredRing?,
-    preview: RingReadResult?,
-    choices: R99Choices,
-): String? =
-    try {
-        val selected = checkNotNull(preview).day.day.zone
-        val cutover = R99Cutover.begin(Instant.now(), selected, choices.samsung, choices.fitbit)
-        val consent = state.enable(checkNotNull(registration), selected, selected != ZoneOffset.UTC, cutover)
-        ports.schedule(context, consent)
-        m8RingDisplayStatus(context)
-    } catch (cancelled: CancellationException) {
-        runCatching { ports.stop(context) }
-        throw cancelled
-    } catch (_: Exception) {
-        runCatching { ports.stop(context) }
-        null
-    }
 
 @Composable
 private fun M8RingConfirmation(
