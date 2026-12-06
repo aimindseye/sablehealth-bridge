@@ -57,9 +57,7 @@ internal fun M8RingControls(
     Text(status, modifier = Modifier.testTag("m8-ring-status"))
     Text("One completed day per hourly job; overlap and uncertain writes are held. Sleep/oxygen remain previews.")
     if (enabled) {
-        state.current()?.cutover?.let {
-            Text("First eligible day: ${it.firstStart.atZone(ZoneId.of(it.zone)).toLocalDate()}")
-        }
+        M8CutoverDate(state)
         TextButton(onClick = {
             runCatching { ports.stop(context) }
                 .onSuccess {
@@ -68,31 +66,23 @@ internal fun M8RingControls(
                 }.onFailure { status = "Stop not confirmed" }
         }, enabled = !scheduling) { Text("Stop automatic ring sync") }
     } else {
+        val available = !busy && !scheduling
+        val canReview = preview != null && available
         TextButton(
             onClick = grant,
-            enabled = registration != null && !busy && !scheduling,
+            enabled = registration != null && available,
         ) { Text("Grant background ring access") }
-        M8RingConfirmation(confirmed, preview != null && !busy && !scheduling) { confirmed = it }
-        R99SourceControls(choices, preview != null && !busy && !scheduling) { choices = it }
+        M8RingConfirmation(confirmed, canReview) { confirmed = it }
+        R99SourceControls(choices, canReview) { choices = it }
         val complete = preview?.stepsComplete == true && preview.pulseComplete
-        val eligible = registration != null && complete && !busy && !scheduling && confirmed
+        val eligible = registration != null && complete && available && confirmed
         TextButton(onClick = {
             scheduling = true
             scope.launch {
                 try {
-                    val selected = checkNotNull(preview).day.day.zone
-                    val cutover = R99Cutover.begin(Instant.now(), selected, choices.samsung, choices.fitbit)
-                    val consent =
-                        state.enable(checkNotNull(registration), selected, selected != ZoneOffset.UTC, cutover)
-                    ports.schedule(context, consent)
-                    enabled = true
-                    status = m8RingDisplayStatus(context)
-                } catch (cancelled: CancellationException) {
-                    runCatching { ports.stop(context) }
-                    throw cancelled
-                } catch (_: Exception) {
-                    runCatching { ports.stop(context) }
-                    status = "Scheduling not confirmed"
+                    val result = m8EnableRing(context, state, ports, registration, preview, choices)
+                    if (result != null) enabled = true
+                    status = result ?: "Scheduling not confirmed"
                 } finally {
                     scheduling = false
                 }
@@ -100,6 +90,35 @@ internal fun M8RingControls(
         }, enabled = eligible) { Text("Enable automatic ring sync") }
     }
 }
+
+@Composable
+private fun M8CutoverDate(state: M8RingState) {
+    state.current()?.cutover?.let {
+        Text("First eligible day: ${it.firstStart.atZone(ZoneId.of(it.zone)).toLocalDate()}")
+    }
+}
+
+private suspend fun m8EnableRing(
+    context: Context,
+    state: M8RingState,
+    ports: M8RingControlPorts,
+    registration: RegisteredRing?,
+    preview: RingReadResult?,
+    choices: R99Choices,
+): String? =
+    try {
+        val selected = checkNotNull(preview).day.day.zone
+        val cutover = R99Cutover.begin(Instant.now(), selected, choices.samsung, choices.fitbit)
+        val consent = state.enable(checkNotNull(registration), selected, selected != ZoneOffset.UTC, cutover)
+        ports.schedule(context, consent)
+        m8RingDisplayStatus(context)
+    } catch (cancelled: CancellationException) {
+        runCatching { ports.stop(context) }
+        throw cancelled
+    } catch (_: Exception) {
+        runCatching { ports.stop(context) }
+        null
+    }
 
 @Composable
 private fun M8RingConfirmation(

@@ -118,10 +118,14 @@ internal suspend fun m8RunRing(
     val now = clock()
     val day = m8RingDay(now, ZoneId.of(consent.zone), daysAgo)
     val dayId = "day_${day.start.epochSecond}"
-    if (consent.cutover?.allows(day.start, day.zone) == false) return "Held: before prospective cutover"
-    if (m8RingDecision(day, now, state.attempted(dayId)) != M8RingDecision.READ) {
-        return "Held: previously attempted or ineligible day"
-    }
+    val held =
+        when {
+            consent.cutover?.allows(day.start, day.zone) == false -> "Held: before prospective cutover"
+            m8RingDecision(day, now, state.attempted(dayId)) != M8RingDecision.READ ->
+                "Held: previously attempted or ineligible day"
+            else -> null
+        }
+    if (held != null) return held
     val result = ports.read(registration, day, now)
     check(result.day.day == day)
     return when {
