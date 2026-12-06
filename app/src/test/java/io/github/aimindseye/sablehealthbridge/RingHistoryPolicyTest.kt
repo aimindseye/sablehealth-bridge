@@ -103,7 +103,19 @@ class RingHistoryPolicyTest {
             check(store.writes == 0)
         }
 
+    @Test
+    fun uncertainIndependentReadbackCannotReturnSuccess() =
+        runBlocking {
+            val store = Fixture()
+            store.independentlyVerified = false
+            check(runCatching { importRingDay(store, preview, registration, true, now) }.isFailure)
+            check(store.writes == 1)
+            check(runCatching { importRingDay(store, preview, registration, true, now) }.isFailure)
+            check(store.writes == 1)
+        }
+
     private class Fixture : RingHistoryStore {
+        var independentlyVerified = true
         var revokeAfterRead = false
         var permission = true
         var writes = 0
@@ -115,6 +127,11 @@ class RingHistoryPolicyTest {
             if (revokeAfterRead) permission = false
             return records.isNotEmpty()
         }
+
+        override suspend fun verifyIndependent(
+            day: RingDay,
+            records: List<Record>,
+        ): Boolean = independentlyVerified && this.records == records
 
         override suspend fun insert(records: List<Record>) {
             writes++

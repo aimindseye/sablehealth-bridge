@@ -127,6 +127,18 @@ class M8RingWorkerTest {
             check(state.status().startsWith("Held:") && state.cursor() == 2)
         }
 
+    @Test
+    fun independentReadbackFailureKeepsReservationAndRefusesRetry() =
+        runBlocking {
+            val consent = state.enable(registration, ZoneOffset.UTC, false)
+            val ports = Fixture(registration)
+            ports.independentlyVerified = false
+            check(runCatching { m8RunRing(state, consent, 1, ports) { now } }.isFailure)
+            check(ports.writes == 1)
+            check(m8RunRing(state, consent, 1, ports) { now } == "Held: previously attempted or ineligible day")
+            check(ports.writes == 1)
+        }
+
     private class Fixture(
         private val registration: RegisteredRing,
     ) : M8RingPorts,
@@ -136,6 +148,7 @@ class M8RingWorkerTest {
         var conflict = false
         var allowed = true
         var uncertain = false
+        var independentlyVerified = true
         var reads = 0
         var writes = 0
         var guards = 0
@@ -168,6 +181,11 @@ class M8RingWorkerTest {
         override suspend fun granted(): Boolean = allowed
 
         override suspend fun overlaps(day: RingDay): Boolean = conflict
+
+        override suspend fun verifyIndependent(
+            day: RingDay,
+            records: List<Record>,
+        ): Boolean = independentlyVerified && records.size == 1
 
         override suspend fun insert(records: List<Record>) {
             check(records.size == 1)

@@ -92,6 +92,11 @@ class M8RingActivityGuardTest {
 
         override suspend fun overlaps(day: RingDay): Boolean = false
 
+        override suspend fun verifyIndependent(
+            day: RingDay,
+            records: List<Record>,
+        ): Boolean = false
+
         override suspend fun insert(records: List<Record>) {
             calls++
         }
