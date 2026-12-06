@@ -46,6 +46,7 @@ internal data class RingReadResult(
     val audit: M8RingAudit? = null,
     val readId: String? = null,
     val repeatAssessment: RingRepeatAssessment = RingRepeatAssessment.FIRST_READ,
+    val importAttempted: Boolean = false,
 )
 
 internal suspend fun readRingHistory(

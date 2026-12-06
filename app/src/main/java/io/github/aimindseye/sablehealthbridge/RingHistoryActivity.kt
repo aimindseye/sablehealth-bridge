@@ -137,6 +137,8 @@ class RingHistoryActivity : ComponentActivity() {
                     audit = auditPreview(preview, selected.id),
                     readId = UUID.randomUUID().toString(),
                     repeatAssessment = assessRingRepeat(prior?.day, preview.day, bothComplete),
+                    importAttempted =
+                        M8RingState(this@RingHistoryActivity).attempted("day_${day.start.epochSecond}"),
                 )
             status = "History preview ready; nothing imported"
         }
@@ -175,6 +177,7 @@ class RingHistoryActivity : ComponentActivity() {
         val dayId = "day_${preview.day.start.epochSecond}"
         runOperation("Checking Health Connect before import…") {
             check(registry.get() == selected)
+            check(!state.attempted(dayId))
             val count =
                 importRingDay(historyStore(), preview, selected.id, RingImportApproval(confirmed, Instant.now())) {
                     check(registry.get() == selected)
@@ -182,7 +185,7 @@ class RingHistoryActivity : ComponentActivity() {
                 }
             state.confirm(dayId)
             result = null
-            status = "$count records imported; metadata readback verified."
+            status = "$count records imported; metadata and independent readback verified."
         }
     }
 
