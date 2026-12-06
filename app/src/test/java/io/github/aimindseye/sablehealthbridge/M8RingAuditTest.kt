@@ -40,6 +40,24 @@ class M8RingAuditTest {
     }
 
     @Test
+    fun boundedWindowAndOriginDiagnosticsAreExplicit() {
+        val complete = M8RingAudit(2, 1, 1, 3, window = M8AuditWindow(2, 1, 1, 1, 1, 1))
+        val lines = m8AuditLines(complete)
+        check("Audit window: selected civil day; not overlap clearance" in lines)
+        check("Audit pages: steps 2; pulse 1" in lines)
+        check("Overlapping records (selected-day query): 3" in lines)
+        check("Bridge-origin visible records: 1" in lines)
+        check("Other-origin visible records: 1" in lines)
+        check("Unknown-origin visible records: 1" in lines)
+        check("Exact Bridge client-identity records: 1" in lines)
+        val incomplete = unavailableRingAudit(M8AuditStatus.PAGE_LIMIT_REACHED).copy(window = M8AuditWindow(30, 0))
+        val held = m8AuditLines(incomplete)
+        check("Audit pages: steps 30; pulse 0" in held)
+        check(held.none { it.contains("origin visible records") })
+        check("Audit status: PAGE_LIMIT_REACHED" in held)
+    }
+
+    @Test
     fun matchesDoNotAuthorizeWritesOrHideDuplicates() {
         check(compareM8RingAudit(expected, emptyList()) == M8RingAudit(2, 0, 0, 0))
         check(compareM8RingAudit(expected, expected) == M8RingAudit(2, 2, 0, 2))
