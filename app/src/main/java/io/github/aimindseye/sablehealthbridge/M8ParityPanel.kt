@@ -122,6 +122,8 @@ private fun m8AuditWindowLines(window: M8AuditWindow?): List<String> =
             window.reportedColmi?.let { add("Reported COLMI R02 ring records: $it") }
             window.reportedOther?.let { add("Other reported make/model records: $it") }
             window.reportedIncomplete?.let { add("Incomplete device attribution records: $it") }
-            if (window.reportedColmi != null) add("Device metadata is not verified wearable identity or write clearance")
+            if (window.reportedColmi != null) {
+                add("Device metadata is not verified wearable identity or write clearance")
+            }
         }
     }

@@ -26,14 +26,15 @@ class RingRolloverTest {
 
     @Test
     fun rejectsDurationBoundsAndDuplicates() {
-        val invalid = listOf(
-            overnight.copy(endMinute = 434),
-            overnight.copy(startMinute = 1440),
-            overnight.copy(endMinute = -1),
-            overnight.copy(startMinute = 435),
-            overnight.copy(phases = listOf(RingSleepPhase(2, 524))),
-            overnight.copy(phases = listOf(RingSleepPhase(1, 525))),
-        )
+        val invalid =
+            listOf(
+                overnight.copy(endMinute = 434),
+                overnight.copy(startMinute = 1440),
+                overnight.copy(endMinute = -1),
+                overnight.copy(startMinute = 435),
+                overnight.copy(phases = listOf(RingSleepPhase(2, 524))),
+                overnight.copy(phases = listOf(RingSleepPhase(1, 525))),
+            )
         invalid.forEach { check(ringSleepCandidate(listOf(it), 1, day) == null) }
         check(ringSleepCandidate(listOf(overnight, overnight), 1, day) == null)
         check(ringSleepTimeline(listOf(overnight.copy(phases = listOf(RingSleepPhase(5, 525)))), 1, day) == null)
