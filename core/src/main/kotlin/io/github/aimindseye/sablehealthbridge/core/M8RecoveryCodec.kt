@@ -1,12 +1,14 @@
 package io.github.aimindseye.sablehealthbridge.core
 
 private const val CHUNK_SIZE = 8000
-private const val MAX_RECOVERY_CHARS = 96_000
+private const val MAX_RECOVERY_CHARS = 3_200_000
 private const val PREFIX = "recovery/"
 private val sleepKey = Regex("sleep:seen_sb-r1-[a-f0-9]{64}")
 private val ringKey = Regex("ring:day_-?[0-9]{1,12}")
 private val cloudKey = Regex("cloud:m4-v1-[a-f0-9]{64}")
 private val cloudValue = Regex("[a-f0-9]{64}:(RESERVED|CONFIRMED)")
+
+class M8RecoveryCapacityException : IllegalArgumentException("Recovery archive too large; do not reset")
 
 /** No token, salt, account binding, Bluetooth address, raw metric or permission is archived. */
 fun validM8RecoveryRow(
@@ -40,12 +42,14 @@ fun mergeM8RecoveryRow(
 }
 
 fun encodeM8Recovery(rows: Map<String, String>): Map<String, String> {
+    val length = rows.entries.sumOf { it.key.length.toLong() + it.value.length + 2 }
+    if (length > MAX_RECOVERY_CHARS + 1L) throw M8RecoveryCapacityException()
     val text =
         rows.toSortedMap().entries.joinToString("\n") { (key, value) ->
             require(validM8RecoveryRow(key, value))
             "$key|$value"
         }
-    require(text.length <= MAX_RECOVERY_CHARS) { "Recovery archive too large; do not reset" }
+    if (text.length > MAX_RECOVERY_CHARS) throw M8RecoveryCapacityException()
     return mapOf(PREFIX to "1") +
         text.chunked(CHUNK_SIZE).mapIndexed { index, part ->
             "$PREFIX$index" to part

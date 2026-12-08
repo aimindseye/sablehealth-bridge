@@ -54,8 +54,15 @@ internal class BackupSession(
                 }
         } catch (cancelled: CancellationException) {
             throw cancelled
+        } catch (failure: BackupExportFailure) {
+            message = "Backup failed [${failure.stage.name}]. ${failure.stage.guidance} No restore was applied."
         } catch (_: Exception) {
-            message = "Backup operation failed. Check passphrase, file, app and storage. No restore was applied."
+            message =
+                if (export) {
+                    "Backup export failed. Preserve app data; no restore was applied."
+                } else {
+                    "Backup operation failed. Check passphrase, file, app and storage. No restore was applied."
+                }
         } finally {
             secret.fill('\u0000')
             busy = false
