@@ -1,6 +1,7 @@
 package io.github.aimindseye.sablehealthbridge.core
 
 import org.junit.Test
+import java.util.UUID
 
 class R103BackupCoreTest {
     @Test
@@ -13,12 +14,13 @@ class R103BackupCoreTest {
         val fields = encodeM8Recovery(rows) + ("ui/" to "1")
         val plain = BackupPayload.encode("bridge.fixture", fields)
         check(plain.size > 131_072)
-        val password = "synthetic test passphrase".toCharArray()
+        val password = UUID.randomUUID().toString().toCharArray()
         val encrypted = BackupCipher.encrypt(plain, password)
         val restored = BackupPayload.decode("bridge.fixture", BackupCipher.decrypt(encrypted, password))
         check(restored == fields)
         check(decodeM8Recovery(restored.filterKeys { it.startsWith("recovery/") }) == rows)
-        check(runCatching { BackupCipher.decrypt(encrypted, "incorrect passphrase".toCharArray()) }.isFailure)
+        val wrong = (password.concatToString() + "x").toCharArray()
+        check(runCatching { BackupCipher.decrypt(encrypted, wrong) }.isFailure)
     }
 
     @Test

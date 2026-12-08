@@ -9,6 +9,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.util.UUID
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -57,7 +58,7 @@ class R103BackupAppTest {
             val store = bridgeBackupStore(context)
             val session = BackupSession(store)
             for (stage in BackupExportStage.entries) {
-                session.password = "synthetic passphrase"
+                session.password = UUID.randomUUID().toString()
                 session.confirmation = session.password
                 session.transfer(true) { backupStage(stage) { error("private fixture") } }
                 check(session.message.contains(stage.name) && !session.message.contains("private fixture"))
