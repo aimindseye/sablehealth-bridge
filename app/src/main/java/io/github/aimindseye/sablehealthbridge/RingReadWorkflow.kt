@@ -8,6 +8,7 @@ import io.github.aimindseye.sablehealthbridge.core.RingDayPreview
 import io.github.aimindseye.sablehealthbridge.core.RingHistoryProtocol
 import io.github.aimindseye.sablehealthbridge.core.RingOxygenHour
 import io.github.aimindseye.sablehealthbridge.core.RingPulseDecoder
+import io.github.aimindseye.sablehealthbridge.core.RingRepeatAssessment
 import io.github.aimindseye.sablehealthbridge.core.RingSleepDay
 import io.github.aimindseye.sablehealthbridge.core.RingStepsDecoder
 import io.github.aimindseye.sablehealthbridge.core.ringBigRequest
@@ -41,6 +42,11 @@ internal data class RingReadResult(
     val oxygen: List<RingOxygenHour>?,
     val stepsComplete: Boolean = true,
     val pulseComplete: Boolean = true,
+    val parity: M8ParityRead? = null,
+    val audit: M8RingAudit? = null,
+    val readId: String? = null,
+    val repeatAssessment: RingRepeatAssessment = RingRepeatAssessment.FIRST_READ,
+    val importAttempted: Boolean = false,
 )
 
 internal suspend fun readRingHistory(

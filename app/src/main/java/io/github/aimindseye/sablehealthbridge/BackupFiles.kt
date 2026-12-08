@@ -14,18 +14,22 @@ internal class BackupFiles(
         uri: Uri,
         password: CharArray,
     ) {
-        require(uri.scheme == ContentResolver.SCHEME_CONTENT)
-        val values = store.snapshot()
-        store.validate(values)
-        val plain = BackupPayload.encode(app, values)
+        backupStage(BackupExportStage.DESTINATION) { require(uri.scheme == ContentResolver.SCHEME_CONTENT) }
+        val values = backupStage(BackupExportStage.SNAPSHOT) { store.snapshot().also(store::validate) }
+        val plain = backupStage(BackupExportStage.PAYLOAD) { BackupPayload.encode(app, values) }
         val encrypted =
             try {
-                BackupCipher.encrypt(plain, password)
+                backupStage(BackupExportStage.ENCRYPTION) { BackupCipher.encrypt(plain, password) }
             } finally {
                 plain.fill(0)
             }
-        requireNotNull(resolver.openOutputStream(uri, "wt")).use { it.write(encrypted) }
-        check(read(uri).contentEquals(encrypted))
+        backupStage(BackupExportStage.DESTINATION) {
+            requireNotNull(resolver.openOutputStream(uri, "wt")).use { it.write(encrypted) }
+        }
+        backupStage(BackupExportStage.READBACK) {
+            check(read(uri).contentEquals(encrypted))
+            check(inspect(uri, password) == values)
+        }
     }
 
     fun inspect(

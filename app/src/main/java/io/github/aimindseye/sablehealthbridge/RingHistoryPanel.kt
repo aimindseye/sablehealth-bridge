@@ -24,6 +24,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
 private const val MAX_HISTORY_DAYS = 7
@@ -49,6 +51,10 @@ internal fun RingHistoryPanel(
     ) {
         Text("COLMI R02 · Native history", style = MaterialTheme.typography.titleLarge)
         Text(status, style = MaterialTheme.typography.bodySmall)
+        result?.readId?.let { Text("Read completion: $it", style = MaterialTheme.typography.bodySmall) }
+        result?.let {
+            Text("Repeat assessment: ${it.repeatAssessment.name}", style = MaterialTheme.typography.bodySmall)
+        }
         Text(if (registered) "Registered ring" else "Find and register your ring in Devices first")
         Text(
             "Pause Gadgetbridge before reading. No ring settings are changed.",
@@ -70,6 +76,8 @@ internal fun RingHistoryPanel(
         TextButton(onClick = actions.onGrant, enabled = registered && !busy) { Text("Grant steps and pulse access") }
         Button(onClick = { actions.onRead(days, local) }, enabled = registered && !busy) { Text("Read selected day") }
         result?.let { RingHistoryReview(it, days, busy, actions.onImport) }
+        result?.let { M8ParityPanel(it, days) }
+        actions.autoControls()
         TextButton(onClick = { forgetting = true }, enabled = registered && !busy) { Text("Forget registration") }
         TextButton(onClick = actions.onBack) { Text("Back") }
     }
@@ -151,13 +159,25 @@ private fun RingHistoryReview(
                     checked = confirmed,
                     onCheckedChange = { confirmed = it },
                     enabled = !busy,
-                    modifier = Modifier.testTag("ring-import-confirmation"),
+                    modifier =
+                        Modifier
+                            .testTag("ring-import-confirmation")
+                            .semantics { contentDescription = "Confirm native import reviewed" },
                 )
                 Text("I verified this day and paused other ring writers", modifier = Modifier.padding(top = 12.dp))
             }
+            if (result.importAttempted) {
+                Text("Native day already attempted; import disabled")
+            }
             Button(
                 onClick = { onImport(confirmed) },
-                enabled = confirmed && !busy && result.stepsComplete && result.pulseComplete && result.day.count() > 0,
+                enabled =
+                    confirmed &&
+                        !busy &&
+                        !result.importAttempted &&
+                        result.stepsComplete &&
+                        result.pulseComplete &&
+                        result.day.count() > 0,
             ) { Text("Import closed day") }
         }
     }

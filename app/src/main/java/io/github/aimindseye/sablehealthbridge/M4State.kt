@@ -42,6 +42,7 @@ internal class M4State(
     context: Context,
 ) {
     private val prefs = context.getSharedPreferences("sbr_m4_sync", Context.MODE_PRIVATE)
+    private val restoredJournal = context.getSharedPreferences(M8_RECOVERY_PREFS, Context.MODE_PRIVATE)
     val journalStore = M4JournalStore(context, ::isCurrent)
     val cacheStore = M4CacheStore(prefs, ::current, ::isCurrent, ::report)
 
@@ -84,6 +85,8 @@ internal class M4State(
     ): M4Consent =
         synchronized(m4StateLock) {
             check(current() == null)
+            val archiveClear = restoredJournal.all.isEmpty()
+            check(!(oxygen || energy) || archiveClear) { "Archived write history requires reconciliation" }
             bind(binding)
             prefs.m4Commit {
                 putString("generation", UUID.randomUUID().toString())

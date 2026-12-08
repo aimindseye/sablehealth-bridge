@@ -48,11 +48,11 @@ class BackupCoreTest {
         rejects { BackupPayload.encode(app, mapOf("" to "value")) }
         rejects { BackupPayload.encode(app, mapOf("x".repeat(257) to "value")) }
         rejects { BackupPayload.encode(app, mapOf("key" to "a".repeat(8193))) }
-        rejects { BackupPayload.encode(app, (0..256).associate { "$it" to "x" }) }
+        rejects { BackupPayload.encode(app, (0..512).associate { "$it" to "x" }) }
         rejects { BackupPayload.decode(app, ByteArray(BackupCipher.MAX_BYTES + 1)) }
-        rejects { BackupPayload.encode(app, (0..40).associate { "$it" to "x".repeat(8192) }) }
+        rejects { BackupPayload.encode(app, (0..511).associate { "$it" to "x".repeat(8192) }) }
         rejects { BackupPayload.decode(app, malformed(-1)) }
-        rejects { BackupPayload.decode(app, malformed(257)) }
+        rejects { BackupPayload.decode(app, malformed(513)) }
         rejects { BackupPayload.decode(app, malformed(2)) }
         check(BackupPayload.decode(app, BackupPayload.encode(app, emptyMap())).isEmpty())
     }

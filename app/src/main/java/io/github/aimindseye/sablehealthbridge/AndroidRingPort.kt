@@ -11,6 +11,7 @@ import android.bluetooth.BluetoothStatusCodes
 import android.content.Context
 import android.os.Build
 import androidx.annotation.RequiresApi
+import io.github.aimindseye.sablehealthbridge.core.M8ParityProtocol
 import io.github.aimindseye.sablehealthbridge.core.RingBigData
 import io.github.aimindseye.sablehealthbridge.core.RingHistoryProtocol
 import io.github.aimindseye.sablehealthbridge.core.ringBigRequest
@@ -32,6 +33,8 @@ private const val UNSIGNED_BYTE_MASK = 0xff
 private const val BATTERY_COMMAND = 0x03
 private const val STEPS_COMMAND = 0x43
 private const val PULSE_COMMAND = 0x15
+private const val HR_SETTINGS_COMMAND = 0x16
+private const val HRV_HISTORY_COMMAND = 0x39
 private const val EPOCH_BYTE_COUNT = 4
 private const val BITS_PER_BYTE = 8
 
@@ -47,6 +50,8 @@ internal fun allowedRingCommand(request: ByteArray): Boolean =
                     val epoch = (0 until EPOCH_BYTE_COUNT).sumOf { b[it + 1].toLong() shl (BITS_PER_BYTE * it) }
                     RingHistoryProtocol.pulseRequest(epoch)
                 }
+                HR_SETTINGS_COMMAND -> M8ParityProtocol.settingsRequest()
+                HRV_HISTORY_COMMAND -> M8ParityProtocol.hrvRequest()
                 else -> byteArrayOf()
             }
         request.contentEquals(expected)

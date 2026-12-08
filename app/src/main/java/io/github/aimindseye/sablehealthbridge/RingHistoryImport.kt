@@ -10,6 +10,7 @@ import androidx.health.connect.client.records.metadata.Device
 import androidx.health.connect.client.records.metadata.Metadata
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
+import io.github.aimindseye.sablehealthbridge.core.R99Cutover
 import io.github.aimindseye.sablehealthbridge.core.RingDay
 import io.github.aimindseye.sablehealthbridge.core.RingDayPreview
 import io.github.aimindseye.sablehealthbridge.core.canImportRingDay
@@ -23,7 +24,7 @@ private const val STEP_SLOT_SECONDS = 900L
 private const val PULSE_SLOT_SECONDS = 300L
 private const val OVERLAP_LOOKBACK_DAYS = 7L
 private const val OVERLAP_PAGE_LIMIT = 30
-private const val OVERLAP_PAGE_SIZE = 100
+private const val OVERLAP_PAGE_SIZE = 500
 
 internal val RING_HISTORY_PERMISSIONS =
     setOf(
@@ -38,27 +39,54 @@ internal interface RingHistoryStore {
 
     suspend fun overlaps(day: RingDay): Boolean
 
+    suspend fun conflicts(
+        day: RingDay,
+        records: List<Record>,
+    ): Boolean = overlaps(day)
+
     suspend fun insert(records: List<Record>)
+
+    suspend fun verifyIndependent(
+        day: RingDay,
+        records: List<Record>,
+    ): Boolean
 }
 
 private val ringImportLock = Mutex()
 
 /** Explicit, insert-only. On uncertain write the UI instructs review; never retry automatically. */
+internal data class RingImportApproval(
+    val confirmed: Boolean,
+    val now: Instant,
+)
+
 internal suspend fun importRingDay(
     store: RingHistoryStore,
     preview: RingDayPreview,
     registration: String,
     confirmed: Boolean,
     now: Instant,
+): Int = importRingDay(store, preview, registration, RingImportApproval(confirmed, now))
+
+internal suspend fun importRingDay(
+    store: RingHistoryStore,
+    preview: RingDayPreview,
+    registration: String,
+    approval: RingImportApproval,
+    beforeInsert: suspend () -> Unit = {},
 ): Int =
     ringImportLock.withLock {
         check(store.granted())
-        check(canImportRingDay(preview, now, store.overlaps(preview.day), confirmed)) {
+        val records = ringRecords(preview, registration)
+        check(canImportRingDay(preview, approval.now, store.conflicts(preview.day, records), approval.confirmed)) {
             "Existing records or unconfirmed day"
         }
-        val records = ringRecords(preview, registration)
         check(records.isNotEmpty() && store.granted())
+        beforeInsert()
         store.insert(records)
+        check(store.verifyIndependent(preview.day, records) && store.granted()) {
+            "Independent readback not confirmed; do not retry"
+        }
         records.size
     }
 
@@ -116,10 +144,12 @@ private fun ringMetadata(id: String): Metadata =
 internal class AndroidRingHistoryStore(
     private val client: () -> HealthConnectClient,
     private val available: () -> Boolean,
+    private val cutover: R99Cutover? = null,
 ) : RingHistoryStore {
-    constructor(context: Context) : this(
+    constructor(context: Context, cutover: R99Cutover? = null) : this(
         { HealthConnectClient.getOrCreate(context) },
         { HealthConnectClient.getSdkStatus(context) == HealthConnectClient.SDK_AVAILABLE },
+        cutover,
     )
 
     override suspend fun granted(): Boolean =
@@ -128,6 +158,11 @@ internal class AndroidRingHistoryStore(
     override suspend fun overlaps(day: RingDay): Boolean =
         existing(StepsRecord::class, day) { it.startTime to it.endTime } ||
             existing(HeartRateRecord::class, day) { it.startTime to it.endTime }
+
+    override suspend fun conflicts(
+        day: RingDay,
+        records: List<Record>,
+    ): Boolean = cutover?.let { !R99CutoverReview(client, it).permits(day, records, false) } ?: overlaps(day)
 
     private suspend fun <T : Record> existing(
         type: KClass<T>,
@@ -159,6 +194,15 @@ internal class AndroidRingHistoryStore(
             cursor = next
         }
         error("Incomplete Health Connect overlap review")
+    }
+
+    override suspend fun verifyIndependent(
+        day: RingDay,
+        records: List<Record>,
+    ): Boolean {
+        cutover?.let { return R99CutoverReview(client, it).permits(day, records, true) }
+        val audit = readM8RingAudit(client, day, records)
+        return ringMigrationAssessment(audit) == RingMigrationAssessment.EXACT_BRIDGE_RECORDS_PRESENT
     }
 
     override suspend fun insert(records: List<Record>) {

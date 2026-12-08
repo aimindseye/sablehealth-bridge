@@ -1,5 +1,7 @@
 package io.github.aimindseye.sablehealthbridge
 
+import androidx.compose.runtime.Composable
+
 internal data class RingHistoryActions(
     val onRead: (Int, Boolean) -> Unit,
     val onGrant: () -> Unit,
@@ -7,4 +9,5 @@ internal data class RingHistoryActions(
     val onForget: () -> Unit,
     val onBack: () -> Unit,
     val onSelectionChanged: () -> Unit,
+    val autoControls: @Composable () -> Unit = {},
 )

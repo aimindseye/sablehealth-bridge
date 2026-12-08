@@ -18,14 +18,16 @@ internal class SyncJournal(
             else -> SyncJournalState.UNRESOLVED_ATTEMPT
         }
 
-    fun reserve(session: SleepSession) {
-        check(state(session) == SyncJournalState.UNSEEN)
-        persist(session, SyncJournalState.UNRESOLVED_ATTEMPT)
-    }
+    fun reserve(session: SleepSession) =
+        synchronized(settingsLock) {
+            check(state(session) == SyncJournalState.UNSEEN)
+            persist(session, SyncJournalState.UNRESOLVED_ATTEMPT)
+        }
 
-    fun confirm(session: SleepSession) {
-        persist(session, SyncJournalState.PREVIOUSLY_CONFIRMED)
-    }
+    fun confirm(session: SleepSession) =
+        synchronized(settingsLock) {
+            persist(session, SyncJournalState.PREVIOUSLY_CONFIRMED)
+        }
 
     private fun persist(
         session: SleepSession,

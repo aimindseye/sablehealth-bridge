@@ -121,7 +121,7 @@ private class AndroidAutomaticSyncPorts(
         try {
             health.insertAutomatically(session, decision) {
                 guard(consent)
-                ledger.reserve(session)
+                reserveAutomaticSleep(settings, ledger, consent, session)
                 guard(consent)
             }
         } catch (cancelled: CancellationException) {
@@ -133,4 +133,15 @@ private class AndroidAutomaticSyncPorts(
         } catch (_: Exception) {
             throw SyncHalt(SyncStatus.WRITE_UNCERTAIN)
         }
+}
+
+/** Keep the current-generation check and durable reservation in the same lock as stop/restore. */
+internal fun reserveAutomaticSleep(
+    settings: SyncSettings,
+    ledger: SyncJournal,
+    consent: SyncConsent,
+    session: SleepSession,
+) = synchronized(settingsLock) {
+    if (!settings.isCurrent(consent)) throw SyncHalt(SyncStatus.PAUSED)
+    ledger.reserve(session)
 }
