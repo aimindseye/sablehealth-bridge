@@ -8,7 +8,7 @@ import java.io.InputStream
 
 /** The app schema separately validates every key and value before any restore. */
 object BackupPayload {
-    private const val MAX_FIELDS = 256
+    private const val MAX_FIELDS = 512
     private const val MAX_KEY = 256
     private const val MAX_VALUE = 8192
     private const val BUFFER_SIZE = 4096

@@ -41,7 +41,7 @@ class M8RecoveryCodecTest {
         check(runCatching { mergeM8RecoveryRow(ring, "bad", "RESERVED") }.isFailure)
         check(runCatching { encodeM8Recovery(mapOf("binding" to "secret")) }.isFailure)
         val large =
-            (0..2000).associate {
+            (0..40_000).associate {
                 "sleep:seen_sb-r1-" + it.toString(16).padStart(64, '0') to "UNRESOLVED_ATTEMPT"
             }
         check(runCatching { encodeM8Recovery(large) }.isFailure)

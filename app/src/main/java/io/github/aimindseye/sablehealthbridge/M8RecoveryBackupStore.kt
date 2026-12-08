@@ -2,6 +2,7 @@ package io.github.aimindseye.sablehealthbridge
 
 import android.content.Context
 import android.content.SharedPreferences
+import io.github.aimindseye.sablehealthbridge.core.M8RecoveryCapacityException
 import io.github.aimindseye.sablehealthbridge.core.decodeM8Recovery
 import io.github.aimindseye.sablehealthbridge.core.encodeM8Recovery
 import io.github.aimindseye.sablehealthbridge.core.mergeM8RecoveryRow
@@ -32,7 +33,17 @@ internal class M8RecoveryBackupStore(
     override fun snapshot(): Map<String, String> =
         locked {
             ensureStopped()
-            base.snapshot() + encodeM8Recovery(collect())
+            val settings = backupStage(BackupExportStage.SETTINGS) { base.snapshot() }
+            val rows = backupStage(BackupExportStage.JOURNAL) { collect() }
+            val archive =
+                backupStage(BackupExportStage.JOURNAL) {
+                    try {
+                        encodeM8Recovery(rows)
+                    } catch (_: M8RecoveryCapacityException) {
+                        throw BackupExportFailure(BackupExportStage.CAPACITY)
+                    }
+                }
+            settings + archive
         }
 
     override fun validate(values: Map<String, String>) {
@@ -71,8 +82,14 @@ internal class M8RecoveryBackupStore(
     }
 
     private fun ensureStopped() {
-        val stopped = listOf(sleep, cloud, ring).none { it.contains("generation") }
-        check(stopped) { "Stop all automatic synchronization first" }
+        val active =
+            when {
+                sleep.contains("generation") -> BackupExportStage.SLEEP_ACTIVE
+                cloud.contains("generation") -> BackupExportStage.CLOUD_ACTIVE
+                ring.contains("generation") -> BackupExportStage.RING_ACTIVE
+                else -> null
+            }
+        if (active != null) throw BackupExportFailure(active)
     }
 
     private fun collect(): Map<String, String> {

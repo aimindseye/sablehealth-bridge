@@ -18,7 +18,7 @@ object BackupCipher {
     private const val HEADER_SIZE = 34
     private const val TAG_BYTES = TAG_BITS / Byte.SIZE_BITS
     private const val MIN_SIZE = HEADER_SIZE + TAG_BYTES
-    const val MAX_BYTES = 131_072
+    const val MAX_BYTES = 4_194_304
     private const val MIN_PASSWORD = 12
     private const val MAX_PASSWORD = 128
 
